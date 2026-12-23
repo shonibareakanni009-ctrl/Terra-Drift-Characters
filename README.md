@@ -15,7 +15,7 @@ All characters live inside a single bundle—no separate `.js` file per characte
 | ID | Name | Role | Highlights |
 | --- | --- | --- | --- |
 | `scout-bot` | Scout Bot | Jetpack Robot | Rounded visor helmet, chest compass emblem, twin-thruster jetpack with plasma plumes |
-| `nova` | Nova | Aero Runner | Stylized tech-jacket silhouette, animated ponytail, wedge hover-boots, compact wing-jetpack |
+| `nova` | Nova | Aero Runner | Sculpted human proportions, skin/fabric/hair PBR textures, selectable `skinColor`, painted eyes, flowing ponytail, compact jetpack |
 
 ### Supported Animations
 
@@ -53,9 +53,10 @@ import { createCharacter } from 'https://<your-domain>/character-module.js';
 
 // Player avatar
 const player = createCharacter('nova', {
-  bodyColor: '#f1f5f9',
-  accentColor: '#f43f5e',
-  visorColor: '#38bdf8',
+  bodyColor: '#2c3e55',
+  accentColor: '#e15b64',
+  visorColor: '#3d7a8a', // eye iris color on Nova
+  skinColor: '#c68a5f',
 });
 scene.add(player.root);
 

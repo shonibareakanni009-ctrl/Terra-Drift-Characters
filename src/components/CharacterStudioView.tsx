@@ -30,23 +30,31 @@ const ACTION_OPTIONS: Array<{id: CharacterAction; label: string}> = [
 
 const BODY_SWATCHES = [
   {label: 'Porcelain', hex: '#e2e8f0'},
+  {label: 'Navy', hex: '#2c3e55'},
   {label: 'Graphite', hex: '#334155'},
-  {label: 'Sandstone', hex: '#d6c7b2'},
-  {label: 'Sage', hex: '#94b4a8'},
+  {label: 'Sage', hex: '#6f8f82'},
 ];
 
 const ACCENT_SWATCHES = [
+  {label: 'Coral', hex: '#e15b64'},
   {label: 'Amber', hex: '#f59e0b'},
-  {label: 'Cyan', hex: '#06b6d4'},
-  {label: 'Coral', hex: '#f43f5e'},
-  {label: 'Emerald', hex: '#10b981'},
+  {label: 'Teal', hex: '#0d9488'},
+  {label: 'Burgundy', hex: '#9f3a4b'},
 ];
 
 const VISOR_SWATCHES = [
+  {label: 'Blue-Gray', hex: '#3d7a8a'},
+  {label: 'Hazel', hex: '#7c6239'},
   {label: 'Sky', hex: '#38bdf8'},
-  {label: 'Gold', hex: '#fbbf24'},
-  {label: 'Mint', hex: '#34d399'},
-  {label: 'Ice', hex: '#e0f2fe'},
+  {label: 'Emerald', hex: '#2f7f67'},
+];
+
+const SKIN_SWATCHES = [
+  {label: 'Porcelain', hex: '#f0cab2'},
+  {label: 'Warm Beige', hex: '#e0ae8b'},
+  {label: 'Honey Tan', hex: '#c68a5f'},
+  {label: 'Caramel', hex: '#a56942'},
+  {label: 'Deep Espresso', hex: '#6e4128'},
 ];
 
 function detectSoftwareWebGL(): boolean {
@@ -78,9 +86,10 @@ export function CharacterStudioView() {
 
   const [characterId, setCharacterId] = useState<string>('nova');
   const [action, setAction] = useState<CharacterAction>('idle');
-  const [bodyColor, setBodyColor] = useState('#f1f5f9');
-  const [accentColor, setAccentColor] = useState('#f43f5e');
-  const [visorColor, setVisorColor] = useState('#38bdf8');
+  const [bodyColor, setBodyColor] = useState('#2c3e55');
+  const [accentColor, setAccentColor] = useState('#e15b64');
+  const [visorColor, setVisorColor] = useState('#3d7a8a');
+  const [skinColor, setSkinColor] = useState('#c68a5f');
   const [corner, setCorner] = useState<'bottom-right' | 'bottom-left'>('bottom-right');
   const [widgetSize, setWidgetSize] = useState(210);
   const [backdrop, setBackdrop] = useState<BackdropMode>('dark');
@@ -90,6 +99,8 @@ export function CharacterStudioView() {
   const [floatingError, setFloatingError] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
+  const isHumanCharacter = Boolean(getCharacterSpec(characterId).defaultSkinColor);
+
   const scriptUrl = useMemo(() => {
     const origin =
       typeof window !== 'undefined' && window.location.origin
@@ -98,11 +109,10 @@ export function CharacterStudioView() {
     return `${origin}/character.js`;
   }, []);
 
-  const scriptTagSnippet = useMemo(
-    () =>
-      `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"\n  data-action="${action}"\n  defer\n></script>`,
-    [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, action],
-  );
+  const scriptTagSnippet = useMemo(() => {
+    const skinAttr = isHumanCharacter ? `\n  data-skin="${skinColor}"` : '';
+    return `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"${skinAttr}\n  data-action="${action}"\n  defer\n></script>`;
+  }, [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, action]);
 
   const moduleUrl = useMemo(() => {
     const origin =
@@ -112,21 +122,20 @@ export function CharacterStudioView() {
     return `${origin}/character-module.js`;
   }, []);
 
-  const apiSnippet = useMemo(
-    () =>
-      `const hero = window.TerraCharacter.mount({\n  character: '${characterId}',\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',\n  action: '${action}',\n});`,
-    [characterId, widgetSize, bodyColor, accentColor, visorColor, action],
-  );
+  const apiSnippet = useMemo(() => {
+    const skinLine = isHumanCharacter ? `\n  skinColor: '${skinColor}',` : '';
+    return `const hero = window.TerraCharacter.mount({\n  character: '${characterId}',\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',${skinLine}\n  action: '${action}',\n});`;
+  }, [characterId, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, action]);
 
-  const gameSnippet = useMemo(
-    () =>
-      `import { createCharacter } from '${moduleUrl}';
+  const gameSnippet = useMemo(() => {
+    const skinLine = isHumanCharacter ? `\n  skinColor: '${skinColor}',` : '';
+    return `import { createCharacter } from '${moduleUrl}';
 
 // 1. Spawn Player Avatar in your Three.js game scene
 const player = createCharacter('${characterId}', {
   bodyColor: '${bodyColor}',
   accentColor: '${accentColor}',
-  visorColor: '${visorColor}',
+  visorColor: '${visorColor}',${skinLine}
 });
 scene.add(player.root);
 
@@ -151,9 +160,8 @@ player.setAction(jetpackOn ? 'fly' : 'run'); // full jetpack flight pose
 player.setJetpack(jetpackOn, 1.0); // or fire thrusters during any pose
 if (jetpackOn) player.root.position.y += 4.2 * delta; // apply upward lift
 player.update(delta, elapsed);
-civilian.update(delta, elapsed);`,
-    [moduleUrl, characterId, bodyColor, accentColor, visorColor],
-  );
+civilian.update(delta, elapsed);`;
+  }, [moduleUrl, characterId, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter]);
 
   // Clean up any live floating test widget on unmount
   useEffect(() => {
@@ -251,6 +259,7 @@ civilian.update(delta, elapsed);`,
         bodyColor,
         accentColor,
         visorColor,
+        skinColor: initialSpec.defaultSkinColor ?? skinColor,
         isSoftwareGl,
       },
       maxAniso,
@@ -420,6 +429,9 @@ civilian.update(delta, elapsed);`,
     setBodyColor(spec.defaultBodyColor);
     setAccentColor(spec.defaultAccentColor);
     setVisorColor(spec.defaultVisorColor);
+    if (spec.defaultSkinColor) {
+      setSkinColor(spec.defaultSkinColor);
+    }
     const scene = sceneRef.current;
     if (!scene) return;
     if (rigRef.current) {
@@ -431,6 +443,7 @@ civilian.update(delta, elapsed);`,
         bodyColor: spec.defaultBodyColor,
         accentColor: spec.defaultAccentColor,
         visorColor: spec.defaultVisorColor,
+        skinColor: spec.defaultSkinColor,
         isSoftwareGl: isSoftwareGlRef.current,
       },
       maxAnisoRef.current,
@@ -447,8 +460,8 @@ civilian.update(delta, elapsed);`,
   }, [action]);
 
   useEffect(() => {
-    rigRef.current?.setColors({bodyColor, accentColor, visorColor});
-  }, [bodyColor, accentColor, visorColor]);
+    rigRef.current?.setColors({bodyColor, accentColor, visorColor, skinColor});
+  }, [bodyColor, accentColor, visorColor, skinColor]);
 
   const handleCopy = useCallback(async (key: string, value: string) => {
     try {
@@ -492,6 +505,7 @@ civilian.update(delta, elapsed);`,
         bodyColor,
         accentColor,
         visorColor,
+        skinColor: isHumanCharacter ? skinColor : undefined,
         action,
       });
       setFloatingActive(true);
@@ -726,16 +740,41 @@ civilian.update(delta, elapsed);`,
             </div>
 
             {/* Color Customization */}
+            {isHumanCharacter && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] text-slate-400">Skin Tone</span>
+                <div className="flex items-center gap-2">
+                  {SKIN_SWATCHES.map((s) => (
+                    <button
+                      key={s.hex}
+                      type="button"
+                      title={s.label}
+                      aria-label={`Skin tone ${s.label}`}
+                      onClick={() => setSkinColor(s.hex)}
+                      style={{backgroundColor: s.hex}}
+                      className={`h-6 w-6 rounded-full border transition-transform ${
+                        skinColor === s.hex
+                          ? 'border-white scale-110'
+                          : 'border-white/20 hover:scale-105'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-2">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] text-slate-400">Armor</span>
+                <span className="text-[11px] text-slate-400">
+                  {isHumanCharacter ? 'Jacket' : 'Armor'}
+                </span>
                 <div className="flex items-center gap-1.5">
                   {BODY_SWATCHES.map((s) => (
                     <button
                       key={s.hex}
                       type="button"
                       title={s.label}
-                      aria-label={`Armor color ${s.label}`}
+                      aria-label={`Primary color ${s.label}`}
                       onClick={() => setBodyColor(s.hex)}
                       style={{backgroundColor: s.hex}}
                       className={`h-6 w-6 rounded-full border transition-transform ${
@@ -749,7 +788,9 @@ civilian.update(delta, elapsed);`,
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] text-slate-400">Accent</span>
+                <span className="text-[11px] text-slate-400">
+                  {isHumanCharacter ? 'Trim' : 'Accent'}
+                </span>
                 <div className="flex items-center gap-1.5">
                   {ACCENT_SWATCHES.map((s) => (
                     <button
@@ -770,7 +811,9 @@ civilian.update(delta, elapsed);`,
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] text-slate-400">Visor</span>
+                <span className="text-[11px] text-slate-400">
+                  {isHumanCharacter ? 'Eyes' : 'Visor'}
+                </span>
                 <div className="flex items-center gap-1.5">
                   {VISOR_SWATCHES.map((s) => (
                     <button

@@ -13,6 +13,7 @@ export interface CharacterMountOptions {
   bodyColor?: string;
   accentColor?: string;
   visorColor?: string;
+  skinColor?: string;
   action?: CharacterAction;
   trackCursor?: boolean;
   onClick?: (controller: CharacterController) => void;
@@ -26,6 +27,7 @@ export interface CharacterController {
     bodyColor?: string;
     accentColor?: string;
     visorColor?: string;
+    skinColor?: string;
   }) => void;
   setSize: (width: number, height: number) => void;
   lookAt: (nx: number, ny: number) => void;
@@ -171,6 +173,7 @@ function mount(options: CharacterMountOptions = {}): CharacterController {
       bodyColor: options.bodyColor ?? charSpec.defaultBodyColor,
       accentColor: options.accentColor ?? charSpec.defaultAccentColor,
       visorColor: options.visorColor ?? charSpec.defaultVisorColor,
+      skinColor: options.skinColor ?? charSpec.defaultSkinColor,
       isSoftwareGl,
     },
     maxAniso,
@@ -346,6 +349,7 @@ function createRig(
       bodyColor: options.bodyColor ?? spec.defaultBodyColor,
       accentColor: options.accentColor ?? spec.defaultAccentColor,
       visorColor: options.visorColor ?? spec.defaultVisorColor,
+      skinColor: options.skinColor ?? spec.defaultSkinColor,
       isSoftwareGl: options.isSoftwareGl,
     },
     options.maxAnisotropy ?? 4,
@@ -364,6 +368,7 @@ function listCharacters() {
     defaultBodyColor: c.defaultBodyColor,
     defaultAccentColor: c.defaultAccentColor,
     defaultVisorColor: c.defaultVisorColor,
+    defaultSkinColor: c.defaultSkinColor,
     defaultAction: c.defaultAction,
   }));
 }
@@ -410,9 +415,10 @@ if (currentScript && currentScript.dataset.autoMount !== 'false') {
       height,
       floating: !mountSelector,
       position: pos,
-      bodyColor: currentScript.dataset.body || '#e2e8f0',
-      accentColor: currentScript.dataset.accent || '#f59e0b',
-      visorColor: currentScript.dataset.visor || '#38bdf8',
+      bodyColor: currentScript.dataset.body || undefined,
+      accentColor: currentScript.dataset.accent || undefined,
+      visorColor: currentScript.dataset.visor || undefined,
+      skinColor: currentScript.dataset.skin || undefined,
       action: rawAction && VALID_ACTIONS.has(rawAction) ? rawAction : 'idle',
       trackCursor: currentScript.dataset.trackCursor !== 'false',
     });

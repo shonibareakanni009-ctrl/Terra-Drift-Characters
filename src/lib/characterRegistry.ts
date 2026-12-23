@@ -13,6 +13,7 @@ export interface CharacterPresetSpec {
   defaultBodyColor: string;
   defaultAccentColor: string;
   defaultVisorColor: string;
+  defaultSkinColor?: string;
   defaultAction: CharacterAction;
   factory: (options: CharacterOptions, maxAnisotropy: number) => BrowserCharacterRig;
 }
@@ -37,9 +38,10 @@ export const CHARACTER_REGISTRY: CharacterPresetSpec[] = [
     id: 'nova',
     name: 'Nova',
     role: 'Aero Runner',
-    defaultBodyColor: '#f1f5f9',
-    defaultAccentColor: '#f43f5e',
-    defaultVisorColor: '#38bdf8',
+    defaultBodyColor: '#2c3e55',
+    defaultAccentColor: '#e15b64',
+    defaultVisorColor: '#3d7a8a',
+    defaultSkinColor: '#c68a5f',
     defaultAction: 'idle',
     factory: createFemaleCharacter,
   },

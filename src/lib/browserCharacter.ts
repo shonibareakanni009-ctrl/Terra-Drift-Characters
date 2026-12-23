@@ -6,6 +6,7 @@ export interface CharacterOptions {
   bodyColor?: string;
   accentColor?: string;
   visorColor?: string;
+  skinColor?: string;
   isSoftwareGl?: boolean;
 }
 
@@ -33,6 +34,7 @@ export interface BrowserCharacterRig {
     bodyColor?: string;
     accentColor?: string;
     visorColor?: string;
+    skinColor?: string;
   }) => void;
   setLookTarget: (nx: number, ny: number) => void;
   triggerReaction: () => void;
