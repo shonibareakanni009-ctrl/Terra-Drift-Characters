@@ -1,0 +1,6 @@
+{
+  "name": "TerraDrift",
+  "description": "Playable world explorer where you describe any scene or upload a photo and navigate it live with WASD keys.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
