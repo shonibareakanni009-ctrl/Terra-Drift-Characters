@@ -26,6 +26,7 @@ export function createCharacter(
       accentColor: options.accentColor ?? spec.defaultAccentColor,
       visorColor: options.visorColor ?? spec.defaultVisorColor,
       skinColor: options.skinColor ?? spec.defaultSkinColor,
+      showJetpack: options.showJetpack,
       isSoftwareGl: options.isSoftwareGl,
     },
     maxAnisotropy,

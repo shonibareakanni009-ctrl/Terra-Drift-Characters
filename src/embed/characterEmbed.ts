@@ -14,6 +14,7 @@ export interface CharacterMountOptions {
   accentColor?: string;
   visorColor?: string;
   skinColor?: string;
+  showJetpack?: boolean;
   action?: CharacterAction;
   trackCursor?: boolean;
   onClick?: (controller: CharacterController) => void;
@@ -23,6 +24,7 @@ export interface CharacterController {
   element: HTMLElement;
   setAction: (action: CharacterAction) => void;
   setJetpack: (active: boolean, thrust?: number) => void;
+  setJetpackVisible: (visible: boolean) => void;
   setColors: (colors: {
     bodyColor?: string;
     accentColor?: string;
@@ -174,6 +176,7 @@ function mount(options: CharacterMountOptions = {}): CharacterController {
       accentColor: options.accentColor ?? charSpec.defaultAccentColor,
       visorColor: options.visorColor ?? charSpec.defaultVisorColor,
       skinColor: options.skinColor ?? charSpec.defaultSkinColor,
+      showJetpack: options.showJetpack,
       isSoftwareGl,
     },
     maxAniso,
@@ -299,6 +302,9 @@ function mount(options: CharacterMountOptions = {}): CharacterController {
     setJetpack: (active: boolean, thrust = 1) => {
       rig.setJetpack(active, thrust);
     },
+    setJetpackVisible: (visible: boolean) => {
+      rig.setJetpackVisible(visible);
+    },
     setColors: (colors) => {
       rig.setColors(colors);
     },
@@ -350,6 +356,7 @@ function createRig(
       accentColor: options.accentColor ?? spec.defaultAccentColor,
       visorColor: options.visorColor ?? spec.defaultVisorColor,
       skinColor: options.skinColor ?? spec.defaultSkinColor,
+      showJetpack: options.showJetpack,
       isSoftwareGl: options.isSoftwareGl,
     },
     options.maxAnisotropy ?? 4,
@@ -419,6 +426,7 @@ if (currentScript && currentScript.dataset.autoMount !== 'false') {
       accentColor: currentScript.dataset.accent || undefined,
       visorColor: currentScript.dataset.visor || undefined,
       skinColor: currentScript.dataset.skin || undefined,
+      showJetpack: currentScript.dataset.jetpack !== 'false',
       action: rawAction && VALID_ACTIONS.has(rawAction) ? rawAction : 'idle',
       trackCursor: currentScript.dataset.trackCursor !== 'false',
     });

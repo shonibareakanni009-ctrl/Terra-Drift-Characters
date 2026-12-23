@@ -90,6 +90,7 @@ export function CharacterStudioView() {
   const [accentColor, setAccentColor] = useState('#e15b64');
   const [visorColor, setVisorColor] = useState('#3d7a8a');
   const [skinColor, setSkinColor] = useState('#c68a5f');
+  const [showJetpack, setShowJetpack] = useState(true);
   const [corner, setCorner] = useState<'bottom-right' | 'bottom-left'>('bottom-right');
   const [widgetSize, setWidgetSize] = useState(210);
   const [backdrop, setBackdrop] = useState<BackdropMode>('dark');
@@ -111,8 +112,9 @@ export function CharacterStudioView() {
 
   const scriptTagSnippet = useMemo(() => {
     const skinAttr = isHumanCharacter ? `\n  data-skin="${skinColor}"` : '';
-    return `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"${skinAttr}\n  data-action="${action}"\n  defer\n></script>`;
-  }, [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, action]);
+    const jetpackAttr = showJetpack ? '' : `\n  data-jetpack="false"`;
+    return `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"${skinAttr}${jetpackAttr}\n  data-action="${action}"\n  defer\n></script>`;
+  }, [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, showJetpack, action]);
 
   const moduleUrl = useMemo(() => {
     const origin =
@@ -124,27 +126,32 @@ export function CharacterStudioView() {
 
   const apiSnippet = useMemo(() => {
     const skinLine = isHumanCharacter ? `\n  skinColor: '${skinColor}',` : '';
-    return `const hero = window.TerraCharacter.mount({\n  character: '${characterId}',\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',${skinLine}\n  action: '${action}',\n});`;
-  }, [characterId, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, action]);
+    const jetpackLine = showJetpack ? '' : `\n  showJetpack: false,`;
+    return `const hero = window.TerraCharacter.mount({\n  character: '${characterId}',\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',${skinLine}${jetpackLine}\n  action: '${action}',\n});`;
+  }, [characterId, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, showJetpack, action]);
 
   const gameSnippet = useMemo(() => {
     const skinLine = isHumanCharacter ? `\n  skinColor: '${skinColor}',` : '';
     return `import { createCharacter } from '${moduleUrl}';
 
-// 1. Spawn Player Avatar in your Three.js game scene
+// 1. Spawn Main Player (jetpack enabled)
 const player = createCharacter('${characterId}', {
   bodyColor: '${bodyColor}',
   accentColor: '${accentColor}',
   visorColor: '${visorColor}',${skinLine}
+  showJetpack: true,
 });
 scene.add(player.root);
 
-// 2. Spawn another registered character as a Civilian NPC
+// 2. Duplicate characters as Civilian NPCs (jetpack hidden)
 const npcId = '${characterId}' === 'nova' ? 'scout-bot' : 'nova';
-const civilian = createCharacter(npcId);
+const civilian = createCharacter(npcId, {
+  showJetpack: false, // hides jetpack & disables jump exhaust
+});
 civilian.root.position.set(4, 0, -3);
 civilian.setAction('walk');
 scene.add(civilian.root);
+// You can also toggle it anytime: civilian.setJetpackVisible(false);
 
 // 3. Jetpack Controls (hold Spacebar to boost)
 let jetpackOn = false;
@@ -260,6 +267,7 @@ civilian.update(delta, elapsed);`;
         accentColor,
         visorColor,
         skinColor: initialSpec.defaultSkinColor ?? skinColor,
+        showJetpack,
         isSoftwareGl,
       },
       maxAniso,
@@ -444,6 +452,7 @@ civilian.update(delta, elapsed);`;
         accentColor: spec.defaultAccentColor,
         visorColor: spec.defaultVisorColor,
         skinColor: spec.defaultSkinColor,
+        showJetpack,
         isSoftwareGl: isSoftwareGlRef.current,
       },
       maxAnisoRef.current,
@@ -452,9 +461,9 @@ civilian.update(delta, elapsed);`;
     nextRig.root.rotation.y = targetRotRef.current;
     scene.add(nextRig.root);
     rigRef.current = nextRig;
-  }, [action]);
+  }, [action, showJetpack]);
 
-  // Sync action & colors live without tearing down the WebGL context
+  // Sync action, colors & jetpack live without tearing down the WebGL context
   useEffect(() => {
     rigRef.current?.setAction(action);
   }, [action]);
@@ -462,6 +471,10 @@ civilian.update(delta, elapsed);`;
   useEffect(() => {
     rigRef.current?.setColors({bodyColor, accentColor, visorColor, skinColor});
   }, [bodyColor, accentColor, visorColor, skinColor]);
+
+  useEffect(() => {
+    rigRef.current?.setJetpackVisible(showJetpack);
+  }, [showJetpack]);
 
   const handleCopy = useCallback(async (key: string, value: string) => {
     try {
@@ -506,6 +519,7 @@ civilian.update(delta, elapsed);`;
         accentColor,
         visorColor,
         skinColor: isHumanCharacter ? skinColor : undefined,
+        showJetpack,
         action,
       });
       setFloatingActive(true);
@@ -525,7 +539,7 @@ civilian.update(delta, elapsed);`;
       setFloatingError('Failed to load /character.js from this server.');
     };
     document.head.appendChild(script);
-  }, [characterId, corner, widgetSize, bodyColor, accentColor, visorColor, action]);
+  }, [characterId, corner, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, showJetpack, action]);
 
   const stageBgClass =
     backdrop === 'light'
@@ -831,6 +845,40 @@ civilian.update(delta, elapsed);`;
                     />
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Jetpack Visibility (hide on civilians) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col">
+                <span className="text-xs font-medium text-slate-200">Jetpack</span>
+                <span className="text-[11px] text-slate-400">
+                  Hide when spawning as a civilian NPC
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#090B0E] p-1 w-28 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowJetpack(true)}
+                  className={`rounded-md py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    showJetpack
+                      ? 'bg-slate-200 text-slate-950 font-semibold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  On
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowJetpack(false)}
+                  className={`rounded-md py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    !showJetpack
+                      ? 'bg-slate-200 text-slate-950 font-semibold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Off
+                </button>
               </div>
             </div>
 

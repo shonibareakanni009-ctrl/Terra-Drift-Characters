@@ -21,7 +21,7 @@ All characters live inside a single bundle—no separate `.js` file per characte
 
 `idle` · `wave` · `walk` · `run` · `jump` · `fly` · `dance`
 
-Both characters also include automatic eye blinking, cursor gaze tracking, click-to-greet reactions, real-time arm/torso self-collision clearance, and jetpack thruster control via `setJetpack(active, thrust)`.
+Both characters also include automatic eye blinking, cursor gaze tracking, click-to-greet reactions, real-time arm/torso self-collision clearance, jetpack thruster control via `setJetpack(active, thrust)`, and a visibility toggle (`showJetpack: false` or `setJetpackVisible(false)`) for civilian NPCs.
 
 ## Quick Start
 
@@ -51,20 +51,24 @@ Use `/character-module.js` to spawn characters directly inside your existing Thr
 ```js
 import { createCharacter } from 'https://<your-domain>/character-module.js';
 
-// Player avatar
+// Main player avatar (jetpack enabled)
 const player = createCharacter('nova', {
   bodyColor: '#2c3e55',
   accentColor: '#e15b64',
   visorColor: '#3d7a8a', // eye iris color on Nova
   skinColor: '#c68a5f',
+  showJetpack: true,
 });
 scene.add(player.root);
 
-// Civilian NPC
-const civilian = createCharacter('scout-bot');
+// Civilian NPC (jetpack hidden & jump exhaust disabled)
+const civilian = createCharacter('scout-bot', {
+  showJetpack: false,
+});
 civilian.root.position.set(4, 0, -3);
 civilian.setAction('walk');
 scene.add(civilian.root);
+// Toggle anytime at runtime: civilian.setJetpackVisible(true / false);
 
 // Jetpack flight (hold Spacebar)
 let jetpackOn = false;
@@ -98,11 +102,12 @@ Use the self-contained `/character.js` script to pin a character over any HTML p
   data-accent="#f43f5e"
   data-visor="#38bdf8"
   data-action="idle"
+  data-jetpack="true"
   defer
 ></script>
 ```
 
-For programmatic control, add `data-auto-mount="false"` and call `window.TerraCharacter.mount({ ... })`. Call `window.TerraCharacter.listCharacters()` to inspect all bundled characters.
+Set `data-jetpack="false"` to hide the jetpack on the floating overlay. For programmatic control, add `data-auto-mount="false"` and call `window.TerraCharacter.mount({ ... })`. Call `window.TerraCharacter.listCharacters()` to inspect all bundled characters.
 
 ## Deploying to Vercel
 

@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  computeBiomechStride,
+  createArticulatedHand,
+  updateArticulatedHand,
+} from './characterKinematics';
 
 export type CharacterAction = 'idle' | 'wave' | 'walk' | 'run' | 'jump' | 'dance' | 'fly';
 
@@ -7,6 +12,7 @@ export interface CharacterOptions {
   accentColor?: string;
   visorColor?: string;
   skinColor?: string;
+  showJetpack?: boolean;
   isSoftwareGl?: boolean;
 }
 
@@ -30,6 +36,7 @@ export interface BrowserCharacterRig {
   setAction: (action: CharacterAction) => void;
   getAction: () => CharacterAction;
   setJetpack: (active: boolean, thrust?: number) => void;
+  setJetpackVisible: (visible: boolean) => void;
   setColors: (colors: {
     bodyColor?: string;
     accentColor?: string;
@@ -647,11 +654,16 @@ export function createBrowserCharacter(
     cuff.position.y = -0.27;
     forearmPivot.add(cuff);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), trimDarkMat);
-    hand.scale.set(0.95, 1.08, 0.78);
-    hand.position.y = -0.34;
-    hand.castShadow = !isSoftwareGl;
-    forearmPivot.add(hand);
+    const hand = createArticulatedHand({
+      side,
+      skinOrPalmMat: trimDarkMat,
+      knuckleMat: jointMetalMat,
+      tipMat: accentMat,
+      scale: 1.15,
+      isMech: true,
+    });
+    hand.wristPivot.position.y = -0.295;
+    forearmPivot.add(hand.wristPivot);
 
     return {armPivot, forearmPivot, hand};
   };
@@ -690,22 +702,27 @@ export function createBrowserCharacter(
     shin.castShadow = !isSoftwareGl;
     calfPivot.add(shin);
 
-    // Boot (sole sits at -0.365 in calfPivot => -0.72 in legPivot => world y = 0.0)
+    // Articulated ankle pivot so armored boots flex heel-to-toe during walk/run/jump/fly
+    const anklePivot = new THREE.Group();
+    anklePivot.position.set(0, -0.22, 0);
+    calfPivot.add(anklePivot);
+
+    // Boot (sole sits at -0.145 in anklePivot => -0.365 in calfPivot => -0.72 in legPivot => world y = 0.0)
     const bootUpper = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.11, 0.31), shellMat);
-    bootUpper.position.set(0, -0.27, 0.055);
+    bootUpper.position.set(0, -0.05, 0.055);
     bootUpper.castShadow = !isSoftwareGl;
-    calfPivot.add(bootUpper);
+    anklePivot.add(bootUpper);
 
     const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.055, 0.33), trimDarkMat);
-    bootSole.position.set(0, -0.337, 0.055);
+    bootSole.position.set(0, -0.117, 0.055);
     bootSole.receiveShadow = true;
-    calfPivot.add(bootSole);
+    anklePivot.add(bootSole);
 
     const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.07), accentMat);
-    toeCap.position.set(0, -0.28, 0.195);
-    calfPivot.add(toeCap);
+    toeCap.position.set(0, -0.06, 0.195);
+    anklePivot.add(toeCap);
 
-    return {legPivot, calfPivot};
+    return {legPivot, calfPivot, anklePivot};
   };
 
   const leftLeg = buildLeg(-1);
@@ -719,7 +736,7 @@ export function createBrowserCharacter(
   const resolveArmClearance = (
     armPivot: THREE.Group,
     forearmPivot: THREE.Group,
-    handMesh: THREE.Mesh,
+    handObj: THREE.Object3D,
     side: -1 | 1,
   ) => {
     const TORSO_CX = 0;
@@ -737,7 +754,7 @@ export function createBrowserCharacter(
       _bodyInvMat.copy(bodyPivot.matrixWorld).invert();
 
       let collided = false;
-      const probes = [forearmPivot, handMesh];
+      const probes = [forearmPivot, handObj];
 
       for (const probe of probes) {
         probe.getWorldPosition(_probeWorld);
@@ -766,6 +783,8 @@ export function createBrowserCharacter(
 
   // --- Animation & Interaction State ---
   let currentAction: CharacterAction = 'idle';
+  let jetpackVisible = options.showJetpack !== false;
+  jetpackGroup.visible = jetpackVisible;
   let manualJetpack = false;
   let manualThrust = 1;
   let smoothThrust = 0;
@@ -784,6 +803,15 @@ export function createBrowserCharacter(
   const setJetpack = (active: boolean, thrust = 1) => {
     manualJetpack = active;
     manualThrust = THREE.MathUtils.clamp(thrust, 0, 1.5);
+  };
+
+  const setJetpackVisible = (visible: boolean) => {
+    jetpackVisible = visible;
+    jetpackGroup.visible = visible;
+    if (!visible) {
+      manualJetpack = false;
+      smoothThrust = 0;
+    }
   };
 
   const setColors = (colors: {
@@ -870,38 +898,58 @@ export function createBrowserCharacter(
 
     let lLegX = 0;
     let lCalfX = 0;
+    let lAnkleX = 0;
     let rLegX = 0;
     let rCalfX = 0;
+    let rAnkleX = 0;
 
-    let targetThrust = manualJetpack ? manualThrust : 0;
+    let lShoulderY = 0.72;
+    let rShoulderY = 0.72;
+    let lHandCurl = 0.25;
+    let lHandSpread = 0.18;
+    let lWristX = 0;
+    let lWristZ = 0;
+    let rHandCurl = 0.25;
+    let rHandSpread = 0.18;
+    let rWristX = 0;
+    let rWristZ = 0;
+
+    let targetThrust = jetpackVisible && manualJetpack ? manualThrust : 0;
 
     if (activeAnim === 'idle') {
       const breathe = Math.sin(elapsed * 2.2) * motionScale;
       bodyY = 0.72 + breathe * 0.025;
       bodyRotY = Math.sin(elapsed * 0.85) * 0.08 * motionScale;
+      lShoulderY = 0.72 + breathe * 0.01;
+      rShoulderY = 0.72 + breathe * 0.01;
       lArmZ = -0.22 - Math.abs(breathe) * 0.04;
       rArmZ = 0.22 + Math.abs(breathe) * 0.04;
       lArmX = Math.sin(elapsed * 1.4) * 0.05 * motionScale;
       rArmX = -Math.sin(elapsed * 1.4) * 0.05 * motionScale;
+      lHandCurl = 0.26 + Math.sin(elapsed * 1.8) * 0.06;
+      rHandCurl = 0.26 + Math.cos(elapsed * 1.8) * 0.06;
       headRotZ = Math.sin(elapsed * 1.1) * 0.035 * motionScale;
     } else if (activeAnim === 'wave') {
       // Friendly, unmistakable raised RIGHT-hand side-to-side wave completely clear of helmet
       const waveT = elapsed * 9.0;
       bodyY = 0.72 + Math.abs(Math.sin(elapsed * 3.8)) * 0.035 * motionScale;
-      bodyRotZ = -0.05 * motionScale; // slight happy lean away from waving arm
+      bodyRotZ = -0.05 * motionScale;
       bodyRotY = -0.12 * motionScale;
 
-      // Raise right upper arm outward (+Z) & slightly forward (-X)
+      rShoulderY = 0.74;
       rArmZ = 2.08;
       rArmX = -0.18;
-      // Forearm raised upward and waving cleanly side-to-side around Z axis
       rForeX = -0.12;
-      rForeZ = 0.52 + Math.sin(waveT) * 0.42 * motionScale;
+      rForeZ = 0.5 + Math.sin(waveT) * 0.34 * motionScale;
+      rHandCurl = 0.02;
+      rHandSpread = 0.96;
+      rWristZ = Math.sin(waveT - 0.35) * 0.28 * motionScale;
+      rWristX = -0.08;
 
-      // Relaxed left arm resting cleanly outside left hip
       lArmZ = -0.28;
       lArmX = 0.06;
       lForeX = -0.24;
+      lHandCurl = 0.22;
 
       headRotZ = 0.08 * motionScale;
       headRotY += 0.1 * motionScale;
@@ -909,41 +957,58 @@ export function createBrowserCharacter(
       const w = elapsed * 6.2;
       bodyY = 0.72 + Math.abs(Math.sin(w)) * 0.055 * motionScale;
       bodyRotX = 0.07 * motionScale;
-      bodyRotY = Math.sin(w) * 0.08 * motionScale;
+      bodyRotY = Math.sin(w) * 0.11 * motionScale;
+      bodyRotZ = Math.sin(w) * 0.035 * motionScale;
 
-      lLegX = -Math.sin(w) * 0.52 * motionScale;
-      rLegX = Math.sin(w) * 0.52 * motionScale;
-      lCalfX = Math.max(0, Math.sin(w + 0.5)) * 0.45 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(w + 0.5)) * 0.45 * motionScale;
+      const lStride = computeBiomechStride(w, false);
+      const rStride = computeBiomechStride(w + Math.PI, false);
+      lLegX = lStride.hipX * motionScale;
+      lCalfX = lStride.kneeX * motionScale;
+      lAnkleX = lStride.ankleX * motionScale;
+      rLegX = rStride.hipX * motionScale;
+      rCalfX = rStride.kneeX * motionScale;
+      rAnkleX = rStride.ankleX * motionScale;
 
-      // Arms swing opposite legs, clearly spaced outward from torso
       lArmX = Math.sin(w) * 0.48 * motionScale;
       rArmX = -Math.sin(w) * 0.48 * motionScale;
       lArmZ = -0.24;
       rArmZ = 0.24;
-      lForeX = -0.45 - Math.max(0, -Math.sin(w)) * 0.25 * motionScale;
-      rForeX = -0.45 - Math.max(0, Math.sin(w)) * 0.25 * motionScale;
+      lForeX = -0.42 - Math.max(0, -Math.sin(w)) * 0.25 * motionScale;
+      rForeX = -0.42 - Math.max(0, Math.sin(w)) * 0.25 * motionScale;
+      lHandCurl = 0.36;
+      rHandCurl = 0.36;
+      lWristX = -Math.sin(w) * 0.12 * motionScale;
+      rWristX = Math.sin(w) * 0.12 * motionScale;
     } else if (activeAnim === 'run') {
-      // Energetic athletic sprint with forward torso lean, high knee drive, bent pumping elbows
       const r = elapsed * 10.6;
       bodyY = 0.72 + Math.abs(Math.sin(r)) * 0.14 * motionScale;
       bodyRotX = 0.22 * motionScale;
-      bodyRotY = Math.sin(r) * 0.14 * motionScale;
+      bodyRotY = Math.sin(r) * 0.16 * motionScale;
+      bodyRotZ = Math.sin(r) * 0.035 * motionScale;
 
-      lLegX = -Math.sin(r) * 0.85 * motionScale;
-      rLegX = Math.sin(r) * 0.85 * motionScale;
-      lCalfX = Math.max(0, Math.sin(r + 0.65)) * 0.92 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(r + 0.65)) * 0.92 * motionScale;
+      const lStride = computeBiomechStride(r, true);
+      const rStride = computeBiomechStride(r + Math.PI, true);
+      lLegX = lStride.hipX * motionScale;
+      lCalfX = lStride.kneeX * motionScale;
+      lAnkleX = lStride.ankleX * motionScale;
+      rLegX = rStride.hipX * motionScale;
+      rCalfX = rStride.kneeX * motionScale;
+      rAnkleX = rStride.ankleX * motionScale;
 
-      // High pumping bent arms kept strictly outside the torso ribcage
+      lShoulderY = 0.72 + Math.max(0, -Math.sin(r)) * 0.02 * motionScale;
+      rShoulderY = 0.72 + Math.max(0, Math.sin(r)) * 0.02 * motionScale;
       lArmX = Math.sin(r) * 0.88 * motionScale;
       rArmX = -Math.sin(r) * 0.88 * motionScale;
       lArmZ = -0.28;
       rArmZ = 0.28;
       lForeX = -1.15;
       rForeX = -1.15;
+      lHandCurl = 0.88;
+      lHandSpread = 0.0;
+      rHandCurl = 0.88;
+      rHandSpread = 0.0;
 
-      headRotX -= 0.14 * motionScale; // keep eyes looking straight forward while leaning
+      headRotX -= 0.14 * motionScale;
     } else if (activeAnim === 'jump') {
       const j = (elapsed * 3.0) % (Math.PI * 2);
       const hop = Math.max(0, Math.sin(j));
@@ -951,8 +1016,8 @@ export function createBrowserCharacter(
       bodyY = 0.72 + hop * 0.62 * motionScale;
       bodyRotX = hop * 0.06 * motionScale;
 
-      // Auto-fire a short jetpack boost pulse while lifting off
-      if (ascending) {
+      // Auto-fire a short jetpack boost pulse while lifting off (only when jetpack is equipped)
+      if (jetpackVisible && ascending) {
         targetThrust = Math.max(targetThrust, 0.72 * hop + 0.2);
       }
 
@@ -963,13 +1028,18 @@ export function createBrowserCharacter(
       rArmX = hop * 0.18 * motionScale;
       lForeX = -0.28 - hop * 0.2 * motionScale;
       rForeX = -0.28 - hop * 0.2 * motionScale;
+      lHandCurl = 0.18;
+      rHandCurl = 0.18;
+      lHandSpread = 0.4;
+      rHandSpread = 0.4;
 
       lLegX = -hop * 0.36 * motionScale;
-      lCalfX = hop * 0.55 * motionScale;
+      lCalfX = hop * 0.62 * motionScale;
+      lAnkleX = hop * 0.36 * motionScale;
       rLegX = hop * 0.16 * motionScale;
-      rCalfX = hop * 0.32 * motionScale;
+      rCalfX = hop * 0.38 * motionScale;
+      rAnkleX = hop * 0.42 * motionScale;
     } else if (activeAnim === 'fly') {
-      // Sustained jetpack hover/cruise with twin thruster blast
       const hover = Math.sin(elapsed * 3.1) * motionScale;
       const sway = Math.sin(elapsed * 1.9) * motionScale;
       bodyY = 1.24 + hover * 0.14;
@@ -977,21 +1047,29 @@ export function createBrowserCharacter(
       bodyRotZ = sway * 0.07;
       bodyRotY = sway * 0.06;
 
-      targetThrust = Math.max(targetThrust, 1.0);
+      if (jetpackVisible) {
+        targetThrust = Math.max(targetThrust, 1.0);
+      }
 
-      // Arms held slightly out and angled down for balanced flight posture
       lArmZ = -0.44 - Math.abs(hover) * 0.06;
       rArmZ = 0.44 + Math.abs(hover) * 0.06;
       lArmX = 0.32;
       rArmX = 0.32;
       lForeX = -0.24;
       rForeX = -0.24;
+      lHandCurl = 0.06;
+      rHandCurl = 0.06;
+      lHandSpread = 0.72;
+      rHandSpread = 0.72;
+      lWristX = 0.26;
+      rWristX = 0.26;
 
-      // Trailing legs with relaxed knee bend
       lLegX = 0.24 + Math.sin(elapsed * 3.8) * 0.08 * motionScale;
-      lCalfX = 0.36;
+      lCalfX = 0.38;
+      lAnkleX = 0.5;
       rLegX = 0.14 - Math.sin(elapsed * 3.8) * 0.08 * motionScale;
-      rCalfX = 0.52;
+      rCalfX = 0.54;
+      rAnkleX = 0.56;
 
       headRotX -= 0.2 * motionScale;
     } else if (activeAnim === 'dance') {
@@ -1000,7 +1078,8 @@ export function createBrowserCharacter(
       bodyRotY = Math.sin(d * 0.5) * 0.38 * motionScale;
       bodyRotZ = Math.sin(d * 0.5) * 0.1 * motionScale;
 
-      // Raised alternating disco/groove arms kept well clear of torso & helmet
+      lShoulderY = 0.72 + Math.max(0, Math.sin(d)) * 0.025 * motionScale;
+      rShoulderY = 0.72 + Math.max(0, -Math.sin(d)) * 0.025 * motionScale;
       lArmZ = -0.78 - Math.max(0, Math.sin(d)) * 1.15 * motionScale;
       rArmZ = 0.78 + Math.max(0, -Math.sin(d)) * 1.15 * motionScale;
       lArmX = -0.25 * motionScale;
@@ -1009,11 +1088,19 @@ export function createBrowserCharacter(
       rForeZ = 0.35 - Math.cos(d) * 0.3 * motionScale;
       lForeX = -0.28;
       rForeX = -0.28;
+      lHandCurl = 0.08 + Math.max(0, -Math.sin(d)) * 0.22;
+      rHandCurl = 0.08 + Math.max(0, Math.sin(d)) * 0.22;
+      lHandSpread = 0.85;
+      rHandSpread = 0.85;
+      lWristZ = Math.sin(d * 2) * 0.24 * motionScale;
+      rWristZ = -Math.sin(d * 2) * 0.24 * motionScale;
 
-      lLegX = -Math.sin(d) * 0.24 * motionScale;
-      lCalfX = Math.max(0, Math.sin(d)) * 0.35 * motionScale;
-      rLegX = Math.sin(d) * 0.24 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(d)) * 0.35 * motionScale;
+      lLegX = -Math.sin(d) * 0.26 * motionScale;
+      lCalfX = Math.max(0, Math.sin(d)) * 0.38 * motionScale;
+      lAnkleX = -Math.sin(d) * 0.18 * motionScale;
+      rLegX = Math.sin(d) * 0.26 * motionScale;
+      rCalfX = Math.max(0, -Math.sin(d)) * 0.38 * motionScale;
+      rAnkleX = Math.sin(d) * 0.18 * motionScale;
       headRotZ = -Math.sin(d * 0.5) * 0.12 * motionScale;
     }
 
@@ -1033,24 +1120,31 @@ export function createBrowserCharacter(
     headPivot.rotation.x = THREE.MathUtils.damp(headPivot.rotation.x, headRotX, 10, dt);
     headPivot.rotation.z = THREE.MathUtils.damp(headPivot.rotation.z, headRotZ, 10, dt);
 
+    leftArm.armPivot.position.y = THREE.MathUtils.damp(leftArm.armPivot.position.y, lShoulderY, 12, dt);
     leftArm.armPivot.rotation.x = THREE.MathUtils.damp(leftArm.armPivot.rotation.x, lArmX, 12, dt);
     leftArm.armPivot.rotation.z = THREE.MathUtils.damp(leftArm.armPivot.rotation.z, lArmZ, 12, dt);
     leftArm.forearmPivot.rotation.x = THREE.MathUtils.damp(leftArm.forearmPivot.rotation.x, lForeX, 14, dt);
     leftArm.forearmPivot.rotation.z = THREE.MathUtils.damp(leftArm.forearmPivot.rotation.z, lForeZ, 14, dt);
 
+    rightArm.armPivot.position.y = THREE.MathUtils.damp(rightArm.armPivot.position.y, rShoulderY, 12, dt);
     rightArm.armPivot.rotation.x = THREE.MathUtils.damp(rightArm.armPivot.rotation.x, rArmX, 12, dt);
     rightArm.armPivot.rotation.z = THREE.MathUtils.damp(rightArm.armPivot.rotation.z, rArmZ, 12, dt);
     rightArm.forearmPivot.rotation.x = THREE.MathUtils.damp(rightArm.forearmPivot.rotation.x, rForeX, 14, dt);
     rightArm.forearmPivot.rotation.z = THREE.MathUtils.damp(rightArm.forearmPivot.rotation.z, rForeZ, 14, dt);
 
+    updateArticulatedHand(leftArm.hand, lHandCurl, lHandSpread, lWristX, lWristZ, dt);
+    updateArticulatedHand(rightArm.hand, rHandCurl, rHandSpread, rWristX, rWristZ, dt);
+
     leftLeg.legPivot.rotation.x = THREE.MathUtils.damp(leftLeg.legPivot.rotation.x, lLegX, 12, dt);
     leftLeg.calfPivot.rotation.x = THREE.MathUtils.damp(leftLeg.calfPivot.rotation.x, lCalfX, 14, dt);
+    leftLeg.anklePivot.rotation.x = THREE.MathUtils.damp(leftLeg.anklePivot.rotation.x, lAnkleX, 14, dt);
     rightLeg.legPivot.rotation.x = THREE.MathUtils.damp(rightLeg.legPivot.rotation.x, rLegX, 12, dt);
     rightLeg.calfPivot.rotation.x = THREE.MathUtils.damp(rightLeg.calfPivot.rotation.x, rCalfX, 14, dt);
+    rightLeg.anklePivot.rotation.x = THREE.MathUtils.damp(rightLeg.anklePivot.rotation.x, rAnkleX, 14, dt);
 
     // Enforce real-time torso & head clearance so hands/forearms NEVER clip inside body
-    resolveArmClearance(leftArm.armPivot, leftArm.forearmPivot, leftArm.hand, -1);
-    resolveArmClearance(rightArm.armPivot, rightArm.forearmPivot, rightArm.hand, 1);
+    resolveArmClearance(leftArm.armPivot, leftArm.forearmPivot, leftArm.hand.wristPivot, -1);
+    resolveArmClearance(rightArm.armPivot, rightArm.forearmPivot, rightArm.hand.wristPivot, 1);
 
     // Subtle antenna bob/lag
     antennaPivot.rotation.z =
@@ -1065,8 +1159,8 @@ export function createBrowserCharacter(
     shadowMat.opacity = Math.max(0.18, 0.65 - lift * 0.42);
 
     // Smooth jetpack exhaust flame & fuel core response
-    smoothThrust = THREE.MathUtils.damp(smoothThrust, targetThrust, 14, dt);
-    const activeFlame = smoothThrust > 0.03;
+    smoothThrust = jetpackVisible ? THREE.MathUtils.damp(smoothThrust, targetThrust, 14, dt) : 0;
+    const activeFlame = jetpackVisible && smoothThrust > 0.03;
     flameOuterMat.opacity = activeFlame ? Math.min(0.88, smoothThrust * 0.78) : 0;
     flameCoreMat.opacity = activeFlame ? Math.min(0.95, smoothThrust * 0.92) : 0;
     flameRingMat.opacity = activeFlame ? Math.min(0.9, smoothThrust * 0.8) : 0;
@@ -1124,6 +1218,7 @@ export function createBrowserCharacter(
     setAction,
     getAction: () => currentAction,
     setJetpack,
+    setJetpackVisible,
     setColors,
     setLookTarget,
     triggerReaction,

@@ -4,6 +4,11 @@ import type {
   CharacterAction,
   CharacterOptions,
 } from './browserCharacter';
+import {
+  computeBiomechStride,
+  createArticulatedHand,
+  updateArticulatedHand,
+} from './characterKinematics';
 
 // Pre-allocated collision math helpers (zero per-frame GC)
 const _bodyInvMat = new THREE.Matrix4();
@@ -350,49 +355,6 @@ function createSculptedHeadGeometry(): THREE.BufferGeometry {
 
   geo.computeVertexNormals();
   return geo;
-}
-
-/**
- * Build a sculpted organic hand with distinct palm, thumb, and gently curved fingers.
- */
-function createHandAssembly(skinMat: THREE.Material, side: -1 | 1): THREE.Group {
-  const handGroup = new THREE.Group();
-
-  // Palm sculpted flat-oval
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.072, 0.026), skinMat);
-  palm.position.set(0, -0.036, 0);
-  handGroup.add(palm);
-
-  const palmRound = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), skinMat);
-  palmRound.scale.set(0.95, 1.12, 0.48);
-  palmRound.position.set(0, -0.036, 0);
-  handGroup.add(palmRound);
-
-  // Subtle curved fingers (4 individual tapered capsules for close-up realism)
-  const fingerOffsets = [
-    {x: -0.019, len: 0.044, r: 0.0072},
-    {x: -0.006, len: 0.052, r: 0.0076},
-    {x: 0.007, len: 0.049, r: 0.0073},
-    {x: 0.019, len: 0.039, r: 0.0065},
-  ];
-  for (const f of fingerOffsets) {
-    const finger = new THREE.Mesh(
-      new THREE.CapsuleGeometry(f.r, f.len, 4, 8),
-      skinMat,
-    );
-    finger.position.set(f.x, -0.072 - f.len * 0.42, 0.008);
-    finger.rotation.x = -0.22; // relaxed natural finger curl
-    handGroup.add(finger);
-  }
-
-  // Distinct opposable thumb angled outward on medial side
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.034, 4, 8), skinMat);
-  thumb.position.set(-side * 0.032, -0.034, 0.014);
-  thumb.rotation.z = side * -0.58;
-  thumb.rotation.x = -0.3;
-  handGroup.add(thumb);
-
-  return handGroup;
 }
 
 /**
@@ -1091,9 +1053,16 @@ export function createFemaleCharacter(
       forearmPivot.add(bandLed);
     }
 
-    const hand = createHandAssembly(skinMat, side);
-    hand.position.y = -0.245;
-    forearmPivot.add(hand);
+    const hand = createArticulatedHand({
+      side,
+      skinOrPalmMat: skinMat,
+      knuckleMat: skinMat,
+      tipMat: lipMat,
+      scale: 1.0,
+      isMech: false,
+    });
+    hand.wristPivot.position.y = -0.245;
+    forearmPivot.add(hand.wristPivot);
 
     return {armPivot, forearmPivot, hand};
   };
@@ -1143,35 +1112,40 @@ export function createFemaleCharacter(
     calf.receiveShadow = true;
     calfPivot.add(calf);
 
-    // Sculpted athletic sneaker (bottom of sole strictly at y = -0.48 → world y = 0.00!)
+    // Articulated ankle pivot so heel-strike & toe-off move naturally during walk/run/jump/fly
+    const anklePivot = new THREE.Group();
+    anklePivot.position.set(0, -0.355, 0);
+    calfPivot.add(anklePivot);
+
+    // Sculpted athletic sneaker (bottom of sole strictly at y = -0.125 in anklePivot → -0.48 in calfPivot → world y = 0.00!)
     const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.015, 8, 18), topShirtMat);
     collarRing.rotation.x = Math.PI / 2;
-    collarRing.position.set(0, -0.355, 0.0);
-    calfPivot.add(collarRing);
+    collarRing.position.set(0, 0.0, 0.0);
+    anklePivot.add(collarRing);
 
     const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.1, 16), topShirtMat);
-    heel.position.set(0, -0.405, 0.0);
+    heel.position.set(0, -0.05, 0.0);
     heel.castShadow = !isSoftwareGl;
-    calfPivot.add(heel);
+    anklePivot.add(heel);
 
     // Rounded organic sneaker toe-box
     const toeBox = new THREE.Mesh(new THREE.SphereGeometry(0.064, 16, 12), topShirtMat);
     toeBox.scale.set(0.95, 0.62, 1.85);
-    toeBox.position.set(0, -0.432, 0.065);
+    toeBox.position.set(0, -0.077, 0.065);
     toeBox.castShadow = !isSoftwareGl;
-    calfPivot.add(toeBox);
+    anklePivot.add(toeBox);
 
     // Accent side sneaker stripe
     const shoeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.126, 0.02, 0.115), accentMat);
-    shoeStripe.position.set(0, -0.422, 0.032);
-    calfPivot.add(shoeStripe);
+    shoeStripe.position.set(0, -0.067, 0.032);
+    anklePivot.add(shoeStripe);
 
     // Sculpted sneaker rubber sole resting strictly flush on ground
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.028, 0.238), leatherMat);
-    sole.position.set(0, -0.466, 0.048);
-    calfPivot.add(sole);
+    sole.position.set(0, -0.111, 0.048);
+    anklePivot.add(sole);
 
-    return {legPivot, calfPivot};
+    return {legPivot, calfPivot, anklePivot};
   };
 
   const leftLeg = buildLeg(-1);
@@ -1223,6 +1197,8 @@ export function createFemaleCharacter(
 
   // --- Animation & Interaction State ---
   let currentAction: CharacterAction = 'idle';
+  let jetpackVisible = options.showJetpack !== false;
+  jetpackGroup.visible = jetpackVisible;
   let manualJetpack = false;
   let manualThrust = 1;
   let smoothThrust = 0;
@@ -1241,6 +1217,15 @@ export function createFemaleCharacter(
   const setJetpack = (active: boolean, thrust = 1) => {
     manualJetpack = active;
     manualThrust = THREE.MathUtils.clamp(thrust, 0, 1.5);
+  };
+
+  const setJetpackVisible = (visible: boolean) => {
+    jetpackVisible = visible;
+    jetpackGroup.visible = visible;
+    if (!visible) {
+      manualJetpack = false;
+      smoothThrust = 0;
+    }
   };
 
   const setColors = (colors: {
@@ -1332,82 +1317,128 @@ export function createFemaleCharacter(
 
     let lLegX = 0;
     let lCalfX = 0;
+    let lAnkleX = 0;
     let rLegX = 0;
     let rCalfX = 0;
+    let rAnkleX = 0;
+
+    // Articulated shoulder elevation + wrist & finger animation targets
+    let lShoulderY = 0.675;
+    let rShoulderY = 0.675;
+    let lHandCurl = 0.24;
+    let lHandSpread = 0.18;
+    let lWristX = 0;
+    let lWristZ = 0;
+    let rHandCurl = 0.24;
+    let rHandSpread = 0.18;
+    let rWristX = 0;
+    let rWristZ = 0;
 
     let hairLagX = 0;
     let hairLagZ = 0;
-    let targetThrust = manualJetpack ? manualThrust : 0;
+    let targetThrust = jetpackVisible && manualJetpack ? manualThrust : 0;
 
     if (activeAnim === 'idle') {
       const breathe = Math.sin(elapsed * 2.0) * motionScale;
       bodyY = 0.9 + breathe * 0.016;
       bodyRotY = Math.sin(elapsed * 0.72) * 0.065 * motionScale;
       bodyRotZ = Math.sin(elapsed * 0.95) * 0.025 * motionScale;
+      lShoulderY = 0.675 + breathe * 0.008;
+      rShoulderY = 0.675 + breathe * 0.008;
       lArmZ = -0.18 - Math.abs(breathe) * 0.025;
       rArmZ = 0.18 + Math.abs(breathe) * 0.025;
       lForeX = -0.26;
       rForeX = -0.26;
+      lHandCurl = 0.26 + Math.sin(elapsed * 1.8) * 0.06;
+      rHandCurl = 0.26 + Math.cos(elapsed * 1.8) * 0.06;
       headRotZ = -Math.sin(elapsed * 0.95) * 0.035 * motionScale;
       hairLagZ = Math.sin(elapsed * 1.6) * 0.075 * motionScale;
     } else if (activeAnim === 'wave') {
       const waveT = elapsed * 8.6;
       bodyY = 0.9 + Math.abs(Math.sin(elapsed * 3.5)) * 0.025 * motionScale;
-      bodyRotZ = -0.05 * motionScale;
-      bodyRotY = -0.1 * motionScale;
+      bodyRotZ = -0.055 * motionScale;
+      bodyRotY = -0.12 * motionScale;
 
+      rShoulderY = 0.692;
       rArmZ = 2.04;
       rArmX = -0.18;
       rForeX = -0.12;
-      rForeZ = 0.5 + Math.sin(waveT) * 0.4 * motionScale;
+      rForeZ = 0.48 + Math.sin(waveT) * 0.34 * motionScale;
+      // Open splayed fingers + friendly wrist flutter!
+      rHandCurl = 0.02;
+      rHandSpread = 0.95;
+      rWristZ = Math.sin(waveT - 0.35) * 0.26 * motionScale;
+      rWristX = -0.08;
 
       lArmZ = -0.24;
       lArmX = 0.06;
       lForeX = -0.32;
+      lHandCurl = 0.22;
 
       headRotZ = 0.08 * motionScale;
       headRotY += 0.08 * motionScale;
       hairLagZ = -0.1 * motionScale + Math.sin(waveT * 0.5) * 0.05;
     } else if (activeAnim === 'walk') {
       const w = elapsed * 5.8;
-      bodyY = 0.9 + Math.abs(Math.sin(w)) * 0.042 * motionScale;
-      bodyRotX = 0.05 * motionScale;
-      bodyRotY = Math.sin(w) * 0.1 * motionScale;
-      bodyRotZ = Math.sin(w) * 0.045 * motionScale;
+      // Double-peak realistic walking vertical bob & counter-rotating hip sway
+      bodyY = 0.9 + Math.abs(Math.sin(w)) * 0.044 * motionScale;
+      bodyRotX = 0.055 * motionScale;
+      bodyRotY = Math.sin(w) * 0.12 * motionScale;
+      bodyRotZ = Math.sin(w) * 0.052 * motionScale;
 
-      lLegX = -Math.sin(w) * 0.48 * motionScale;
-      rLegX = Math.sin(w) * 0.48 * motionScale;
-      lCalfX = Math.max(0, Math.sin(w + 0.5)) * 0.42 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(w + 0.5)) * 0.42 * motionScale;
+      const lStride = computeBiomechStride(w, false);
+      const rStride = computeBiomechStride(w + Math.PI, false);
+      lLegX = lStride.hipX * motionScale;
+      lCalfX = lStride.kneeX * motionScale;
+      lAnkleX = lStride.ankleX * motionScale;
+      rLegX = rStride.hipX * motionScale;
+      rCalfX = rStride.kneeX * motionScale;
+      rAnkleX = rStride.ankleX * motionScale;
 
-      lArmX = Math.sin(w) * 0.42 * motionScale;
-      rArmX = -Math.sin(w) * 0.42 * motionScale;
+      lArmX = Math.sin(w) * 0.45 * motionScale;
+      rArmX = -Math.sin(w) * 0.45 * motionScale;
       lArmZ = -0.2;
       rArmZ = 0.2;
-      lForeX = -0.4 - Math.max(0, -Math.sin(w)) * 0.2 * motionScale;
-      rForeX = -0.4 - Math.max(0, Math.sin(w)) * 0.2 * motionScale;
+      lForeX = -0.38 - Math.max(0, -Math.sin(w)) * 0.24 * motionScale;
+      rForeX = -0.38 - Math.max(0, Math.sin(w)) * 0.24 * motionScale;
+      lHandCurl = 0.36;
+      rHandCurl = 0.36;
+      lWristX = -Math.sin(w) * 0.12 * motionScale;
+      rWristX = Math.sin(w) * 0.12 * motionScale;
 
       hairLagX = -0.12 * motionScale;
       hairLagZ = Math.sin(w) * 0.12 * motionScale;
     } else if (activeAnim === 'run') {
       const r = elapsed * 10.6;
-      bodyY = 0.9 + Math.abs(Math.sin(r)) * 0.115 * motionScale;
-      bodyRotX = 0.22 * motionScale;
-      bodyRotY = Math.sin(r) * 0.14 * motionScale;
+      bodyY = 0.9 + Math.abs(Math.sin(r)) * 0.125 * motionScale;
+      bodyRotX = 0.24 * motionScale;
+      bodyRotY = Math.sin(r) * 0.17 * motionScale;
+      bodyRotZ = Math.sin(r) * 0.04 * motionScale;
 
-      lLegX = -Math.sin(r) * 0.82 * motionScale;
-      rLegX = Math.sin(r) * 0.82 * motionScale;
-      lCalfX = Math.max(0, Math.sin(r + 0.65)) * 0.92 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(r + 0.65)) * 0.92 * motionScale;
+      const lStride = computeBiomechStride(r, true);
+      const rStride = computeBiomechStride(r + Math.PI, true);
+      lLegX = lStride.hipX * motionScale;
+      lCalfX = lStride.kneeX * motionScale;
+      lAnkleX = lStride.ankleX * motionScale;
+      rLegX = rStride.hipX * motionScale;
+      rCalfX = rStride.kneeX * motionScale;
+      rAnkleX = rStride.ankleX * motionScale;
 
-      lArmX = Math.sin(r) * 0.86 * motionScale;
-      rArmX = -Math.sin(r) * 0.86 * motionScale;
+      lShoulderY = 0.68 + Math.max(0, -Math.sin(r)) * 0.018 * motionScale;
+      rShoulderY = 0.68 + Math.max(0, Math.sin(r)) * 0.018 * motionScale;
+      lArmX = Math.sin(r) * 0.9 * motionScale;
+      rArmX = -Math.sin(r) * 0.9 * motionScale;
       lArmZ = -0.22;
       rArmZ = 0.22;
-      lForeX = -1.14;
-      rForeX = -1.14;
+      lForeX = -1.16;
+      rForeX = -1.16;
+      // Athletic curled sprint fists
+      lHandCurl = 0.88;
+      lHandSpread = 0.0;
+      rHandCurl = 0.88;
+      rHandSpread = 0.0;
 
-      headRotX -= 0.15 * motionScale;
+      headRotX -= 0.16 * motionScale;
       hairLagX = -0.46 * motionScale;
       hairLagZ = Math.sin(r) * 0.18 * motionScale;
     } else if (activeAnim === 'jump') {
@@ -1417,7 +1448,7 @@ export function createFemaleCharacter(
       bodyY = 0.9 + hop * 0.58 * motionScale;
       bodyRotX = hop * 0.06 * motionScale;
 
-      if (ascending) {
+      if (jetpackVisible && ascending) {
         targetThrust = Math.max(targetThrust, 0.7 * hop + 0.18);
       }
 
@@ -1427,11 +1458,17 @@ export function createFemaleCharacter(
       rArmX = hop * 0.15 * motionScale;
       lForeX = -0.28 - hop * 0.18 * motionScale;
       rForeX = -0.28 - hop * 0.18 * motionScale;
+      lHandCurl = 0.14;
+      rHandCurl = 0.14;
+      lHandSpread = 0.45;
+      rHandSpread = 0.45;
 
-      lLegX = -hop * 0.34 * motionScale;
-      lCalfX = hop * 0.54 * motionScale;
+      lLegX = -hop * 0.36 * motionScale;
+      lCalfX = hop * 0.62 * motionScale;
+      lAnkleX = hop * 0.38 * motionScale;
       rLegX = hop * 0.16 * motionScale;
-      rCalfX = hop * 0.3 * motionScale;
+      rCalfX = hop * 0.38 * motionScale;
+      rAnkleX = hop * 0.44 * motionScale;
       hairLagX = -hop * 0.34 * motionScale;
     } else if (activeAnim === 'fly') {
       const hover = Math.sin(elapsed * 3.1) * motionScale;
@@ -1441,7 +1478,9 @@ export function createFemaleCharacter(
       bodyRotZ = sway * 0.07;
       bodyRotY = sway * 0.06;
 
-      targetThrust = Math.max(targetThrust, 1.0);
+      if (jetpackVisible) {
+        targetThrust = Math.max(targetThrust, 1.0);
+      }
 
       lArmZ = -0.44 - Math.abs(hover) * 0.05;
       rArmZ = 0.44 + Math.abs(hover) * 0.05;
@@ -1449,11 +1488,19 @@ export function createFemaleCharacter(
       rArmX = 0.34;
       lForeX = -0.22;
       rForeX = -0.22;
+      lHandCurl = 0.06;
+      rHandCurl = 0.06;
+      lHandSpread = 0.72;
+      rHandSpread = 0.72;
+      lWristX = 0.28;
+      rWristX = 0.28;
 
       lLegX = 0.26 + Math.sin(elapsed * 3.8) * 0.08 * motionScale;
-      lCalfX = 0.36;
+      lCalfX = 0.38;
+      lAnkleX = 0.52;
       rLegX = 0.16 - Math.sin(elapsed * 3.8) * 0.08 * motionScale;
-      rCalfX = 0.5;
+      rCalfX = 0.52;
+      rAnkleX = 0.58;
 
       headRotX -= 0.2 * motionScale;
       hairLagX = -0.58 * motionScale;
@@ -1464,6 +1511,8 @@ export function createFemaleCharacter(
       bodyRotY = Math.sin(d * 0.5) * 0.38 * motionScale;
       bodyRotZ = Math.sin(d * 0.5) * 0.12 * motionScale;
 
+      lShoulderY = 0.675 + Math.max(0, Math.sin(d)) * 0.025 * motionScale;
+      rShoulderY = 0.675 + Math.max(0, -Math.sin(d)) * 0.025 * motionScale;
       lArmZ = -0.78 - Math.max(0, Math.sin(d)) * 1.1 * motionScale;
       rArmZ = 0.78 + Math.max(0, -Math.sin(d)) * 1.1 * motionScale;
       lArmX = -0.22 * motionScale;
@@ -1472,11 +1521,19 @@ export function createFemaleCharacter(
       rForeZ = 0.35 - Math.cos(d) * 0.3 * motionScale;
       lForeX = -0.28;
       rForeX = -0.28;
+      lHandCurl = 0.08 + Math.max(0, -Math.sin(d)) * 0.2;
+      rHandCurl = 0.08 + Math.max(0, Math.sin(d)) * 0.2;
+      lHandSpread = 0.85;
+      rHandSpread = 0.85;
+      lWristZ = Math.sin(d * 2) * 0.24 * motionScale;
+      rWristZ = -Math.sin(d * 2) * 0.24 * motionScale;
 
-      lLegX = -Math.sin(d) * 0.24 * motionScale;
-      lCalfX = Math.max(0, Math.sin(d)) * 0.32 * motionScale;
-      rLegX = Math.sin(d) * 0.24 * motionScale;
-      rCalfX = Math.max(0, -Math.sin(d)) * 0.32 * motionScale;
+      lLegX = -Math.sin(d) * 0.26 * motionScale;
+      lCalfX = Math.max(0, Math.sin(d)) * 0.38 * motionScale;
+      lAnkleX = -Math.sin(d) * 0.18 * motionScale;
+      rLegX = Math.sin(d) * 0.26 * motionScale;
+      rCalfX = Math.max(0, -Math.sin(d)) * 0.38 * motionScale;
+      rAnkleX = Math.sin(d) * 0.18 * motionScale;
       headRotZ = -Math.sin(d * 0.5) * 0.12 * motionScale;
       hairLagZ = -Math.sin(d * 0.5) * 0.26 * motionScale;
       hairLagX = -Math.abs(Math.sin(d)) * 0.14 * motionScale;
@@ -1496,23 +1553,30 @@ export function createFemaleCharacter(
     headPivot.rotation.x = THREE.MathUtils.damp(headPivot.rotation.x, headRotX, 10, dt);
     headPivot.rotation.z = THREE.MathUtils.damp(headPivot.rotation.z, headRotZ, 10, dt);
 
+    leftArm.armPivot.position.y = THREE.MathUtils.damp(leftArm.armPivot.position.y, lShoulderY, 12, dt);
     leftArm.armPivot.rotation.x = THREE.MathUtils.damp(leftArm.armPivot.rotation.x, lArmX, 12, dt);
     leftArm.armPivot.rotation.z = THREE.MathUtils.damp(leftArm.armPivot.rotation.z, lArmZ, 12, dt);
     leftArm.forearmPivot.rotation.x = THREE.MathUtils.damp(leftArm.forearmPivot.rotation.x, lForeX, 14, dt);
     leftArm.forearmPivot.rotation.z = THREE.MathUtils.damp(leftArm.forearmPivot.rotation.z, lForeZ, 14, dt);
 
+    rightArm.armPivot.position.y = THREE.MathUtils.damp(rightArm.armPivot.position.y, rShoulderY, 12, dt);
     rightArm.armPivot.rotation.x = THREE.MathUtils.damp(rightArm.armPivot.rotation.x, rArmX, 12, dt);
     rightArm.armPivot.rotation.z = THREE.MathUtils.damp(rightArm.armPivot.rotation.z, rArmZ, 12, dt);
     rightArm.forearmPivot.rotation.x = THREE.MathUtils.damp(rightArm.forearmPivot.rotation.x, rForeX, 14, dt);
     rightArm.forearmPivot.rotation.z = THREE.MathUtils.damp(rightArm.forearmPivot.rotation.z, rForeZ, 14, dt);
 
+    updateArticulatedHand(leftArm.hand, lHandCurl, lHandSpread, lWristX, lWristZ, dt);
+    updateArticulatedHand(rightArm.hand, rHandCurl, rHandSpread, rWristX, rWristZ, dt);
+
     leftLeg.legPivot.rotation.x = THREE.MathUtils.damp(leftLeg.legPivot.rotation.x, lLegX, 12, dt);
     leftLeg.calfPivot.rotation.x = THREE.MathUtils.damp(leftLeg.calfPivot.rotation.x, lCalfX, 14, dt);
+    leftLeg.anklePivot.rotation.x = THREE.MathUtils.damp(leftLeg.anklePivot.rotation.x, lAnkleX, 14, dt);
     rightLeg.legPivot.rotation.x = THREE.MathUtils.damp(rightLeg.legPivot.rotation.x, rLegX, 12, dt);
     rightLeg.calfPivot.rotation.x = THREE.MathUtils.damp(rightLeg.calfPivot.rotation.x, rCalfX, 14, dt);
+    rightLeg.anklePivot.rotation.x = THREE.MathUtils.damp(rightLeg.anklePivot.rotation.x, rAnkleX, 14, dt);
 
-    resolveArmClearance(leftArm.armPivot, leftArm.forearmPivot, leftArm.hand, -1);
-    resolveArmClearance(rightArm.armPivot, rightArm.forearmPivot, rightArm.hand, 1);
+    resolveArmClearance(leftArm.armPivot, leftArm.forearmPivot, leftArm.hand.wristPivot, -1);
+    resolveArmClearance(rightArm.armPivot, rightArm.forearmPivot, rightArm.hand.wristPivot, 1);
 
     hairPivot.rotation.x = THREE.MathUtils.damp(hairPivot.rotation.x, hairLagX, 9, dt);
     hairPivot.rotation.z = THREE.MathUtils.damp(hairPivot.rotation.z, hairLagZ, 9, dt);
@@ -1522,8 +1586,8 @@ export function createFemaleCharacter(
     shadowPlane.scale.set(sScale, sScale, 1);
     shadowMat.opacity = Math.max(0.18, 0.58 - lift * 0.4);
 
-    smoothThrust = THREE.MathUtils.damp(smoothThrust, targetThrust, 14, dt);
-    const activeFlame = smoothThrust > 0.03;
+    smoothThrust = jetpackVisible ? THREE.MathUtils.damp(smoothThrust, targetThrust, 14, dt) : 0;
+    const activeFlame = jetpackVisible && smoothThrust > 0.03;
     flameOuterMat.opacity = activeFlame ? Math.min(0.86, smoothThrust * 0.76) : 0;
     flameCoreMat.opacity = activeFlame ? Math.min(0.92, smoothThrust * 0.9) : 0;
     flameRingMat.opacity = activeFlame ? Math.min(0.88, smoothThrust * 0.78) : 0;
@@ -1585,6 +1649,7 @@ export function createFemaleCharacter(
     setAction,
     getAction: () => currentAction,
     setJetpack,
+    setJetpackVisible,
     setColors,
     setLookTarget,
     triggerReaction,
