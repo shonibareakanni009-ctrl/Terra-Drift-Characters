@@ -13,8 +13,8 @@ import {
 import {
   BrowserCharacterRig,
   CharacterAction,
-  createBrowserCharacter,
 } from '../lib/browserCharacter';
+import {CHARACTER_REGISTRY, getCharacterSpec} from '../lib/characterRegistry';
 
 type BackdropMode = 'dark' | 'light' | 'grid';
 
@@ -69,13 +69,17 @@ interface FloatingHandle {
 
 export function CharacterStudioView() {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const maxAnisoRef = useRef<number>(4);
+  const isSoftwareGlRef = useRef<boolean>(false);
   const rigRef = useRef<BrowserCharacterRig | null>(null);
   const targetRotRef = useRef(-0.24);
   const floatingRef = useRef<FloatingHandle | null>(null);
 
+  const [characterId, setCharacterId] = useState<string>('nova');
   const [action, setAction] = useState<CharacterAction>('idle');
-  const [bodyColor, setBodyColor] = useState('#e2e8f0');
-  const [accentColor, setAccentColor] = useState('#f59e0b');
+  const [bodyColor, setBodyColor] = useState('#f1f5f9');
+  const [accentColor, setAccentColor] = useState('#f43f5e');
   const [visorColor, setVisorColor] = useState('#38bdf8');
   const [corner, setCorner] = useState<'bottom-right' | 'bottom-left'>('bottom-right');
   const [widgetSize, setWidgetSize] = useState(210);
@@ -90,28 +94,28 @@ export function CharacterStudioView() {
     const origin =
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
-        : 'https://ais-dev-3ojliud7gr4ojvzceg43pz-971870015301.europe-west2.run.app';
+        : 'https://your-project.vercel.app';
     return `${origin}/character.js`;
   }, []);
 
   const scriptTagSnippet = useMemo(
     () =>
-      `<script\n  src="${scriptUrl}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"\n  data-action="${action}"\n  defer\n></script>`,
-    [scriptUrl, corner, widgetSize, bodyColor, accentColor, visorColor, action],
+      `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"\n  data-action="${action}"\n  defer\n></script>`,
+    [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, action],
   );
 
   const moduleUrl = useMemo(() => {
     const origin =
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
-        : 'https://ais-dev-3ojliud7gr4ojvzceg43pz-971870015301.europe-west2.run.app';
+        : 'https://your-project.vercel.app';
     return `${origin}/character-module.js`;
   }, []);
 
   const apiSnippet = useMemo(
     () =>
-      `const bot = window.TerraCharacter.mount({\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',\n  action: '${action}',\n});`,
-    [widgetSize, bodyColor, accentColor, visorColor, action],
+      `const hero = window.TerraCharacter.mount({\n  character: '${characterId}',\n  container: '#my-character',\n  width: ${widgetSize},\n  height: ${Math.round(widgetSize * 1.15)},\n  bodyColor: '${bodyColor}',\n  accentColor: '${accentColor}',\n  visorColor: '${visorColor}',\n  action: '${action}',\n});`,
+    [characterId, widgetSize, bodyColor, accentColor, visorColor, action],
   );
 
   const gameSnippet = useMemo(
@@ -119,18 +123,16 @@ export function CharacterStudioView() {
       `import { createCharacter } from '${moduleUrl}';
 
 // 1. Spawn Player Avatar in your Three.js game scene
-const player = createCharacter('scout-bot', {
+const player = createCharacter('${characterId}', {
   bodyColor: '${bodyColor}',
   accentColor: '${accentColor}',
   visorColor: '${visorColor}',
 });
 scene.add(player.root);
 
-// 2. Spawn a Civilian NPC
-const civilian = createCharacter('scout-bot', {
-  bodyColor: '#94b4a8',
-  accentColor: '#06b6d4',
-});
+// 2. Spawn another registered character as a Civilian NPC
+const npcId = '${characterId}' === 'nova' ? 'scout-bot' : 'nova';
+const civilian = createCharacter(npcId);
 civilian.root.position.set(4, 0, -3);
 civilian.setAction('walk');
 scene.add(civilian.root);
@@ -150,7 +152,7 @@ player.setJetpack(jetpackOn, 1.0); // or fire thrusters during any pose
 if (jetpackOn) player.root.position.y += 4.2 * delta; // apply upward lift
 player.update(delta, elapsed);
 civilian.update(delta, elapsed);`,
-    [moduleUrl, bodyColor, accentColor, visorColor],
+    [moduleUrl, characterId, bodyColor, accentColor, visorColor],
   );
 
   // Clean up any live floating test widget on unmount
@@ -189,6 +191,10 @@ civilian.update(delta, elapsed);`,
     mountEl.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
+    isSoftwareGlRef.current = isSoftwareGl;
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    maxAnisoRef.current = maxAniso;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
@@ -239,14 +245,15 @@ civilian.update(delta, elapsed);`,
     plinth.receiveShadow = true;
     scene.add(plinth);
 
-    const rig = createBrowserCharacter(
+    const initialSpec = getCharacterSpec(characterId);
+    const rig = initialSpec.factory(
       {
         bodyColor,
         accentColor,
         visorColor,
         isSoftwareGl,
       },
-      renderer.capabilities.getMaxAnisotropy(),
+      maxAniso,
     );
     rig.setAction(action);
     rigRef.current = rig;
@@ -284,12 +291,12 @@ civilian.update(delta, elapsed);`,
       const cy = rect.top + rect.height * 0.42;
       const nx = (e.clientX - cx) / Math.max(rect.width * 0.55, 220);
       const ny = (e.clientY - cy) / Math.max(rect.height * 0.55, 220);
-      rig.setLookTarget(nx, ny);
+      rigRef.current?.setLookTarget(nx, ny);
     };
 
     const onPointerUp = () => {
       if (isDragging && !didMove) {
-        rig.triggerReaction();
+        rigRef.current?.triggerReaction();
       }
       isDragging = false;
     };
@@ -359,8 +366,11 @@ civilian.update(delta, elapsed);`,
       elapsed += delta;
 
       currentRotY = THREE.MathUtils.damp(currentRotY, targetRotRef.current, 9, delta);
-      rig.root.rotation.y = currentRotY;
-      rig.update(delta, elapsed, reducedMotion);
+      const activeRig = rigRef.current;
+      if (activeRig) {
+        activeRig.root.rotation.y = currentRotY;
+        activeRig.update(delta, elapsed, reducedMotion);
+      }
 
       renderer.render(scene, camera);
 
@@ -390,8 +400,11 @@ civilian.update(delta, elapsed);`,
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       plinth.geometry.dispose();
       (plinth.material as THREE.Material).dispose();
-      rig.dispose();
-      rigRef.current = null;
+      if (rigRef.current) {
+        rigRef.current.dispose();
+        rigRef.current = null;
+      }
+      sceneRef.current = null;
       envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mountEl) {
@@ -399,6 +412,34 @@ civilian.update(delta, elapsed);`,
       }
     };
   }, []);
+
+  // Swap character rig live when the user switches between Scout Bot and Nova
+  const handleSelectCharacter = useCallback((nextId: string) => {
+    setCharacterId(nextId);
+    const spec = getCharacterSpec(nextId);
+    setBodyColor(spec.defaultBodyColor);
+    setAccentColor(spec.defaultAccentColor);
+    setVisorColor(spec.defaultVisorColor);
+    const scene = sceneRef.current;
+    if (!scene) return;
+    if (rigRef.current) {
+      scene.remove(rigRef.current.root);
+      rigRef.current.dispose();
+    }
+    const nextRig = spec.factory(
+      {
+        bodyColor: spec.defaultBodyColor,
+        accentColor: spec.defaultAccentColor,
+        visorColor: spec.defaultVisorColor,
+        isSoftwareGl: isSoftwareGlRef.current,
+      },
+      maxAnisoRef.current,
+    );
+    nextRig.setAction(action);
+    nextRig.root.rotation.y = targetRotRef.current;
+    scene.add(nextRig.root);
+    rigRef.current = nextRig;
+  }, [action]);
 
   // Sync action & colors live without tearing down the WebGL context
   useEffect(() => {
@@ -443,6 +484,7 @@ civilian.update(delta, elapsed);`,
         return;
       }
       floatingRef.current = api.mount({
+        character: characterId,
         floating: true,
         position: corner,
         width: widgetSize,
@@ -469,7 +511,7 @@ civilian.update(delta, elapsed);`,
       setFloatingError('Failed to load /character.js from this server.');
     };
     document.head.appendChild(script);
-  }, [corner, widgetSize, bodyColor, accentColor, visorColor, action]);
+  }, [characterId, corner, widgetSize, bodyColor, accentColor, visorColor, action]);
 
   const stageBgClass =
     backdrop === 'light'
@@ -610,8 +652,36 @@ civilian.update(delta, elapsed);`,
                 Embed on Any Website
               </h2>
               <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                Load the self-contained script directly from your preview URL with a single HTML tag.
+                Load the self-contained script directly from your deployed URL with a single HTML tag.
               </p>
+            </div>
+
+            {/* Character Selector (bundled inside the same single JS file) */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-slate-200">Character</span>
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/10 bg-[#090B0E] p-1">
+                {CHARACTER_REGISTRY.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleSelectCharacter(c.id)}
+                    className={`rounded-md px-2.5 py-1.5 text-left transition-colors ${
+                      characterId === c.id
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold leading-tight">{c.name}</div>
+                    <div
+                      className={`text-[10px] leading-tight mt-0.5 ${
+                        characterId === c.id ? 'text-slate-900/80' : 'text-slate-400'
+                      }`}
+                    >
+                      {c.role}
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Direct .js URL */}

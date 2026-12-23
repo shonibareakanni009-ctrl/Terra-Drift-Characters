@@ -4,6 +4,7 @@ import {
   CharacterOptions,
   createBrowserCharacter,
 } from './browserCharacter';
+import {createFemaleCharacter} from './femaleCharacter';
 
 export interface CharacterPresetSpec {
   id: string;
@@ -18,19 +19,29 @@ export interface CharacterPresetSpec {
 
 /**
  * Registry of playable/embeddable 3D browser characters.
- * New custom characters described by the user are registered here so they work
- * identically in the /character studio and in the standalone /character.js script.
+ * New custom characters are registered here so they are automatically bundled
+ * into the single /character.js and /character-module.js files.
  */
 export const CHARACTER_REGISTRY: CharacterPresetSpec[] = [
   {
     id: 'scout-bot',
     name: 'Scout Bot',
-    role: 'Explorer Companion',
+    role: 'Jetpack Robot',
     defaultBodyColor: '#e2e8f0',
     defaultAccentColor: '#f59e0b',
     defaultVisorColor: '#38bdf8',
     defaultAction: 'idle',
     factory: createBrowserCharacter,
+  },
+  {
+    id: 'nova',
+    name: 'Nova',
+    role: 'Aero Runner',
+    defaultBodyColor: '#f1f5f9',
+    defaultAccentColor: '#f43f5e',
+    defaultVisorColor: '#38bdf8',
+    defaultAction: 'idle',
+    factory: createFemaleCharacter,
   },
 ];
 
