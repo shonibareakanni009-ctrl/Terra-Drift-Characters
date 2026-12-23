@@ -1,39 +1,45 @@
 # TerraDrift
 
-Interactive 3D world explorer, playable game studio, and embeddable Three.js character library built with React, Vite, TypeScript, and Three.js.
+I built TerraDrift as my 3D sandbox and character toolkit—it runs in React, Vite, TypeScript, and Three.js. It started as a scene explorer, grew a playable game studio, and now also bundles all of my rigged 3D characters into single JavaScript files that I can host on Vercel and drop straight into my own games and websites.
 
-## Features
+All the step-by-step usage notes live in [`/doc`](./doc/README.md).
 
-- **3D World Explorer (`/`)** — Explore procedural 3D scenes and photo-relief worlds live with WASD navigation.
-- **Game Studio (`/game`)** — Playable car racing (with on-track chevrons, corner turn boards, and minimap directions) and 3D airplane flight mode.
-- **Character Studio (`/character`)** — Preview, customize, spin, and export rigged 3D characters bundled into single CORS-ready JavaScript files.
+## What's Inside
 
-## Bundled Characters
+- **3D World Explorer (`/`)** — Describe a scene or upload a photo and walk around it live with `WASD`.
+- **Game Studio (`/game`)** — My playable car racing demo (with track chevrons, corner markers, and a minimap) plus a 3D airplane flight mode.
+- **Character Studio (`/character`)** — Preview my characters, spin them around, test animations, swap colors/skin tones, toggle the jetpack on or off, and copy ready-to-paste embed snippets.
 
-All characters live inside a single bundle—no separate `.js` file per character:
+## My Characters
 
-| ID | Name | Role | Highlights |
+Both characters are bundled into the exact same `.js` files so I don't have to manage separate scripts for each one:
+
+| ID | Name | Role | Notes |
 | --- | --- | --- | --- |
 | `scout-bot` | Scout Bot | Jetpack Robot | Rounded visor helmet, chest compass emblem, twin-thruster jetpack with plasma plumes |
-| `nova` | Nova | Aero Runner | Sculpted human proportions, skin/fabric/hair PBR textures, selectable `skinColor`, painted eyes, flowing ponytail, compact jetpack |
+| `nova` | Nova | Aero Runner | Human proportions, procedural skin/fabric/hair textures, selectable `skinColor`, painted eyes, swaying ponytail, compact aero jetpack |
 
-### Supported Animations
+Animations included on both: `idle`, `wave`, `walk`, `run`, `jump`, `fly`, and `dance`.
 
-`idle` · `wave` · `walk` · `run` · `jump` · `fly` · `dance`
+They also blink on their own, follow the cursor with their gaze, react when clicked, keep their arms from clipping into the torso, have articulated hands and bending knees/ankles, and let me hide the jetpack (`showJetpack: false`) so I can reuse them as civilians.
 
-Both characters also include automatic eye blinking, cursor gaze tracking, click-to-greet reactions, real-time arm/torso self-collision clearance, jetpack thruster control via `setJetpack(active, thrust)`, and a visibility toggle (`showJetpack: false` or `setJetpackVisible(false)`) for civilian NPCs.
-
-## Quick Start
+## Running It Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Build both character bundles and the web app:
+Build both single-file character bundles (`public/character.js` and `public/character-module.js`) and the web app:
 
 ```bash
 npm run build
+```
+
+If I only want to rebuild the character bundles:
+
+```bash
+npm run build:character
 ```
 
 Type-check:
@@ -42,16 +48,12 @@ Type-check:
 npm run lint
 ```
 
-## Using the Characters Externally
-
-### 1. Three.js Game Integration (Player & NPCs)
-
-Use `/character-module.js` to spawn characters directly inside your existing Three.js scene with no extra WebGL canvases:
+## Quick Game Snippet
 
 ```js
 import { createCharacter } from 'https://<your-domain>/character-module.js';
 
-// Main player avatar (jetpack enabled)
+// Main player (jetpack on)
 const player = createCharacter('nova', {
   bodyColor: '#2c3e55',
   accentColor: '#e15b64',
@@ -61,54 +63,23 @@ const player = createCharacter('nova', {
 });
 scene.add(player.root);
 
-// Civilian NPC (jetpack hidden & jump exhaust disabled)
+// Civilian NPC (same rig, jetpack hidden + no jump exhaust)
 const civilian = createCharacter('scout-bot', {
   showJetpack: false,
 });
 civilian.root.position.set(4, 0, -3);
 civilian.setAction('walk');
 scene.add(civilian.root);
-// Toggle anytime at runtime: civilian.setJetpackVisible(true / false);
 
-// Jetpack flight (hold Spacebar)
-let jetpackOn = false;
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space') jetpackOn = true;
-});
-window.addEventListener('keyup', (e) => {
-  if (e.code === 'Space') jetpackOn = false;
-});
-
-// Game loop
-player.setAction(jetpackOn ? 'fly' : 'run');
-player.setJetpack(jetpackOn, 1.0); // thrust 0..1.5 (works in any pose)
-if (jetpackOn) player.root.position.y += 4.2 * delta;
-
+// Inside my game loop
 player.update(delta, elapsed);
 civilian.update(delta, elapsed);
 ```
 
-### 2. Floating Website Overlay
+## Docs
 
-Use the self-contained `/character.js` script to pin a character over any HTML page:
-
-```html
-<script
-  src="https://<your-domain>/character.js"
-  data-character="nova"
-  data-position="bottom-right"
-  data-size="210"
-  data-body="#f1f5f9"
-  data-accent="#f43f5e"
-  data-visor="#38bdf8"
-  data-action="idle"
-  data-jetpack="true"
-  defer
-></script>
-```
-
-Set `data-jetpack="false"` to hide the jetpack on the floating overlay. For programmatic control, add `data-auto-mount="false"` and call `window.TerraCharacter.mount({ ... })`. Call `window.TerraCharacter.listCharacters()` to inspect all bundled characters.
-
-## Deploying to Vercel
-
-`vercel.json` is pre-configured to run `npm run build`, serve `dist/`, handle SPA routing, and expose `/character.js` and `/character-module.js` with `Access-Control-Allow-Origin: *` and `application/javascript` headers.
+- [`doc/README.md`](./doc/README.md) — Index of all my guides and notes
+- [`doc/game-integration.md`](./doc/game-integration.md) — Using `/character-module.js` inside a Three.js game (player, civilians, jetpack controls)
+- [`doc/embed-overlay.md`](./doc/embed-overlay.md) — Dropping `/character.js` onto any normal website
+- [`doc/api-and-characters.md`](./doc/api-and-characters.md) — Characters, defaults, animations, options, rig methods, and how I add new characters
+- [`doc/hosting-vercel.md`](./doc/hosting-vercel.md) — GitHub + Vercel hosting notes and CORS setup
