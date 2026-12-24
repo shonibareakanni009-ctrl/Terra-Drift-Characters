@@ -8,7 +8,7 @@ Paste this right before `</body>`:
 
 ```html
 <script
-  src="https://<my-vercel-domain>/character.js"
+  src="https://terra-drift-characters-iota.vercel.app/character.js"
   data-character="nova"
   data-position="bottom-right"
   data-size="210"
@@ -47,7 +47,7 @@ If I want full control over where it mounts or want to trigger animations from b
 <div id="my-character"></div>
 
 <script
-  src="https://<my-vercel-domain>/character.js"
+  src="https://terra-drift-characters-iota.vercel.app/character.js"
   data-auto-mount="false"
   defer
 ></script>

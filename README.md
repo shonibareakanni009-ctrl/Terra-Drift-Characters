@@ -12,14 +12,24 @@ All the step-by-step usage notes live in [`/doc`](./doc/README.md).
 
 ## My Characters
 
-Both characters are bundled into the exact same `.js` files so I don't have to manage separate scripts for each one:
+All 12 characters are bundled into the exact same `.js` files so I don't have to manage separate scripts for each one:
 
-| ID | Name | Role | Notes |
-| --- | --- | --- | --- |
-| `scout-bot` | Scout Bot | Jetpack Robot | Rounded visor helmet, chest compass emblem, twin-thruster jetpack with plasma plumes |
-| `nova` | Nova | Aero Runner | Human proportions, procedural skin/fabric/hair textures, selectable `skinColor`, painted eyes, swaying ponytail, compact aero jetpack |
+| ID | Name | Role | Default Jetpack | Notes |
+| --- | --- | --- | --- | --- |
+| `scout-bot` | Scout Bot | Jetpack Robot | On | Rounded visor helmet, chest emblem, twin-thruster jetpack |
+| `nova` | Nova | Aero Runner | On | Sculpted human proportions, PBR skin/fabric/hair textures, ponytail |
+| `dock-worker` | Dock Worker | Harbor Crew | Off | Hi-vis vest, reflective stripes, yellow hard hat, radio |
+| `captain` | Captain | Harbor Officer | Off | Navy coat, gold epaulets, officer peaked cap, badge |
+| `chef` | Chef | Street Cook | Off | Chef whites, neckerchief, apron, tall toque, spatula |
+| `medic` | Medic | City Paramedic | Off | Teal responder suit, red cross, med bag, clipboard |
+| `police` | Officer | Patrol Police | Off | Navy uniform, silver badge, peaked patrol cap, radio |
+| `firefighter` | Firefighter | Fire Rescue | Off | Turnout coat, reflective stripes, red rescue helmet |
+| `mechanic` | Mechanic | Boat & Auto Tech | Off | Coveralls, apron, backward cap with goggles, wrench |
+| `courier` | Courier | Express Delivery | Off | Windbreaker, headphones, cycling cap, delivery box |
+| `barista` | Barista | Café Staff | Off | Brown canvas apron, knit beanie, takeaway coffee cup |
+| `scientist` | Scientist | Marine Research | Off | White lab coat, glasses, ID badge, glowing tablet |
 
-Animations included on both: `idle`, `wave`, `walk`, `run`, `jump`, `fly`, and `dance`.
+Animations included on every character: `idle`, `wave`, `walk`, `run`, `jump`, `fly`, and `dance`.
 
 They also blink on their own, follow the cursor with their gaze, react when clicked, keep their arms from clipping into the torso, have articulated hands and bending knees/ankles, and let me hide the jetpack (`showJetpack: false`) so I can reuse them as civilians.
 
@@ -51,7 +61,7 @@ npm run lint
 ## Quick Game Snippet
 
 ```js
-import { createCharacter } from 'https://<your-domain>/character-module.js';
+import { createCharacter } from 'https://terra-drift-characters-iota.vercel.app/character-module.js';
 
 // Main player (jetpack on)
 const player = createCharacter('nova', {

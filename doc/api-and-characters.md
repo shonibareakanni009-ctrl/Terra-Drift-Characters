@@ -15,6 +15,23 @@ Registered inside `src/lib/characterRegistry.ts`:
 - **Defaults:** `bodyColor: '#2c3e55'`, `accentColor: '#e15b64'`, `visorColor: '#3d7a8a'` (eyes), `skinColor: '#c68a5f'`
 - **Features:** Human-proportioned head and body, procedural skin/fabric/hair bump and roughness maps with subtle skin sheen, painted radial iris eyes with catchlights, ears with hoop earrings, curved hair cap + swept bangs + swaying ponytail, articulated human hands with sculpted palms and nails, tapered legs and sneakers flush at `y = 0`, and a compact aero jetpack.
 
+### City & Harbor Job Characters (default `showJetpack: false`)
+
+All 10 share the r128-safe builder in `src/lib/jobCharacters.ts`—so they load cleanly as civilians without jetpacks, and I can still pass `showJetpack: true` or call `setJetpackVisible(true)` anytime:
+
+| ID | Role | Hat / Prop |
+| --- | --- | --- |
+| `dock-worker` | Harbor Crew | Hard hat, hi-vis vest, radio |
+| `captain` | Harbor Officer | White peaked cap, epaulets, badge |
+| `chef` | Street Cook | Chef toque, neckerchief, apron, spatula |
+| `medic` | City Paramedic | Med bag, red cross badge, clipboard |
+| `police` | Patrol Police | Patrol cap, silver badge, radio |
+| `firefighter` | Fire Rescue | Wide-brim rescue helmet, turnout coat |
+| `mechanic` | Boat & Auto Tech | Backward cap with goggles, apron, wrench |
+| `courier` | Express Delivery | Cycling cap, headphones, delivery box |
+| `barista` | Café Staff | Knit beanie, canvas apron, coffee cup |
+| `scientist` | Marine Research | White lab coat, glasses, glowing tablet |
+
 ### Skin Tone Swatches I Use in the Studio (Nova)
 
 | Name | Hex |

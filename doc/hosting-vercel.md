@@ -34,8 +34,8 @@ The `public/` folder is **not** gitignored, so the prebuilt `character.js` and `
 2. Commit and push to GitHub (this includes `public/character.js` and `public/character-module.js`).
 3. Import the GitHub repo in Vercel—it picks up `vercel.json` automatically with no extra settings needed.
 4. Once deployed, confirm both files load directly as JavaScript:
-   - `https://<my-project>.vercel.app/character.js`
-   - `https://<my-project>.vercel.app/character-module.js`
+   - `https://terra-drift-characters-iota.vercel.app/character.js`
+   - `https://terra-drift-characters-iota.vercel.app/character-module.js`
 5. Drop that URL into my game or webpage snippets (if I update a character later and redeploy, browsers refresh it after the 5-minute cache window or a hard refresh).
 
 ## If Something Doesn't Load in My Game

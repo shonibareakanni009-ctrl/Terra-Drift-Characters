@@ -102,13 +102,7 @@ export function CharacterStudioView() {
 
   const isHumanCharacter = Boolean(getCharacterSpec(characterId).defaultSkinColor);
 
-  const scriptUrl = useMemo(() => {
-    const origin =
-      typeof window !== 'undefined' && window.location.origin
-        ? window.location.origin
-        : 'https://your-project.vercel.app';
-    return `${origin}/character.js`;
-  }, []);
+  const scriptUrl = 'https://terra-drift-characters-iota.vercel.app/character.js';
 
   const scriptTagSnippet = useMemo(() => {
     const skinAttr = isHumanCharacter ? `\n  data-skin="${skinColor}"` : '';
@@ -116,13 +110,7 @@ export function CharacterStudioView() {
     return `<script\n  src="${scriptUrl}"\n  data-character="${characterId}"\n  data-position="${corner}"\n  data-size="${widgetSize}"\n  data-body="${bodyColor}"\n  data-accent="${accentColor}"\n  data-visor="${visorColor}"${skinAttr}${jetpackAttr}\n  data-action="${action}"\n  defer\n></script>`;
   }, [scriptUrl, characterId, corner, widgetSize, bodyColor, accentColor, visorColor, skinColor, isHumanCharacter, showJetpack, action]);
 
-  const moduleUrl = useMemo(() => {
-    const origin =
-      typeof window !== 'undefined' && window.location.origin
-        ? window.location.origin
-        : 'https://your-project.vercel.app';
-    return `${origin}/character-module.js`;
-  }, []);
+  const moduleUrl = 'https://terra-drift-characters-iota.vercel.app/character-module.js';
 
   const apiSnippet = useMemo(() => {
     const skinLine = isHumanCharacter ? `\n  skinColor: '${skinColor}',` : '';
@@ -430,13 +418,15 @@ civilian.update(delta, elapsed);`;
     };
   }, []);
 
-  // Swap character rig live when the user switches between Scout Bot and Nova
+  // Swap character rig live when switching between any registered character
   const handleSelectCharacter = useCallback((nextId: string) => {
     setCharacterId(nextId);
     const spec = getCharacterSpec(nextId);
+    const nextJetpack = spec.defaultShowJetpack ?? true;
     setBodyColor(spec.defaultBodyColor);
     setAccentColor(spec.defaultAccentColor);
     setVisorColor(spec.defaultVisorColor);
+    setShowJetpack(nextJetpack);
     if (spec.defaultSkinColor) {
       setSkinColor(spec.defaultSkinColor);
     }
@@ -452,7 +442,7 @@ civilian.update(delta, elapsed);`;
         accentColor: spec.defaultAccentColor,
         visorColor: spec.defaultVisorColor,
         skinColor: spec.defaultSkinColor,
-        showJetpack,
+        showJetpack: nextJetpack,
         isSoftwareGl: isSoftwareGlRef.current,
       },
       maxAnisoRef.current,
@@ -461,7 +451,7 @@ civilian.update(delta, elapsed);`;
     nextRig.root.rotation.y = targetRotRef.current;
     scene.add(nextRig.root);
     rigRef.current = nextRig;
-  }, [action, showJetpack]);
+  }, [action]);
 
   // Sync action, colors & jetpack live without tearing down the WebGL context
   useEffect(() => {
@@ -684,10 +674,15 @@ civilian.update(delta, elapsed);`;
               </p>
             </div>
 
-            {/* Character Selector (bundled inside the same single JS file) */}
+            {/* Character Selector (all bundled inside the same single JS file) */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-slate-200">Character</span>
-              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/10 bg-[#090B0E] p-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-200">Character</span>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {CHARACTER_REGISTRY.length} in 1 .js
+                </span>
+              </div>
+              <div className="grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto rounded-lg border border-white/10 bg-[#090B0E] p-1.5 pr-1">
                 {CHARACTER_REGISTRY.map((c) => (
                   <button
                     key={c.id}

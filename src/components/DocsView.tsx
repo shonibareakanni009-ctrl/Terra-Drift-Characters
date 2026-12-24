@@ -53,12 +53,7 @@ export function DocsView({
   const [active, setActive] = useState<DocSectionId>(() => getInitialSection());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const origin = useMemo(() => {
-    if (typeof window !== 'undefined' && window.location.origin) {
-      return window.location.origin;
-    }
-    return 'https://your-project.vercel.app';
-  }, []);
+  const origin = 'https://terra-drift-characters-iota.vercel.app';
 
   const handleSelect = useCallback((id: DocSectionId) => {
     setActive(id);
@@ -325,7 +320,7 @@ ${overlayTagSnippet}
 
 ### Supported Attributes
 
-- \`data-character\` (default \`"scout-bot"\`) — Choose \`"scout-bot"\` or \`"nova"\`.
+- \`data-character\` (default \`"scout-bot"\`) — Any of the 12 bundled IDs (\`scout-bot\`, \`nova\`, \`dock-worker\`, \`captain\`, \`chef\`, \`medic\`, \`police\`, \`firefighter\`, \`mechanic\`, \`courier\`, \`barista\`, \`scientist\`).
 - \`data-jetpack\` (default \`"true"\`) — Set \`"false"\` to hide the jetpack and exhaust.
 - \`data-skin\` (default \`"#c68a5f"\`) — Skin tone hex for human characters like Nova.
 - \`data-action\` (default \`"idle"\`) — \`idle\`, \`wave\`, \`walk\`, \`run\`, \`jump\`, \`fly\`, or \`dance\`.
@@ -340,7 +335,7 @@ ${overlayApiSnippet}
 
       'api-and-characters': `# Characters, API & My Rig Notes
 
-## Bundled Characters
+## Bundled Characters (12 Total in One File)
 
 ### scout-bot · Scout Bot
 - Defaults: \`#e2e8f0\` armor · \`#f59e0b\` accent · \`#38bdf8\` visor
@@ -349,6 +344,18 @@ ${overlayApiSnippet}
 ### nova · Nova
 - Defaults: \`#2c3e55\` jacket · \`#e15b64\` trim · \`#3d7a8a\` eyes · \`#c68a5f\` skin
 - Human proportions with procedural skin/fabric/hair textures and sheen, painted radial iris eyes, earrings, curved hair cap with swaying ponytail, articulated hands with nails, sneakers flush at \`y = 0\`, and a compact aero jetpack.
+
+### City & Harbor Job Characters (default \`showJetpack: false\`)
+- \`dock-worker\` — Harbor Crew (hard hat, hi-vis vest, radio)
+- \`captain\` — Harbor Officer (white peaked cap, navy coat, epaulets, badge)
+- \`chef\` — Street Cook (toque, neckerchief, apron, spatula)
+- \`medic\` — City Paramedic (teal suit, red cross, med bag, clipboard)
+- \`police\` — Patrol Police (patrol cap, silver badge, radio)
+- \`firefighter\` — Fire Rescue (turnout coat, reflective stripes, red rescue helmet)
+- \`mechanic\` — Boat & Auto Tech (coveralls, backward cap with goggles, wrench)
+- \`courier\` — Express Delivery (windbreaker, headphones, cycling cap, delivery box)
+- \`barista\` — Café Staff (knit beanie, canvas apron, coffee cup)
+- \`scientist\` — Marine Research (white lab coat, glasses, glowing tablet)
 
 ## Nova Skin Tone Swatches
 
@@ -679,7 +686,7 @@ npm run build
                   <tr>
                     <td className="px-4 py-2 font-mono text-amber-300">data-character</td>
                     <td className="px-4 py-2 font-mono">&quot;scout-bot&quot;</td>
-                    <td className="px-4 py-2">Choose &quot;scout-bot&quot; or &quot;nova&quot;.</td>
+                    <td className="px-4 py-2">Any of the 12 bundled character IDs (see Characters &amp; API).</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-2 font-mono text-amber-300">data-jetpack</td>
@@ -756,6 +763,43 @@ npm run build
                 <p className="mt-2 text-xs text-slate-300 leading-relaxed">
                   Human proportions with procedural skin/fabric/hair textures and sheen, painted radial iris eyes, earrings, curved hair cap with swaying ponytail, articulated hands with nails, sneakers flush at <code className="font-mono text-slate-200">y = 0</code>, and a compact aero jetpack.
                 </p>
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-2">
+              <h3 className="font-display text-sm font-semibold text-white">
+                City &amp; Harbor Job Characters (default jetpack off)
+              </h3>
+              <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#090B0E]">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/10 text-slate-400">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">ID</th>
+                      <th className="px-4 py-2 font-medium">Role</th>
+                      <th className="px-4 py-2 font-medium">Outfit &amp; Prop</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 text-slate-300">
+                    {[
+                      ['dock-worker', 'Harbor Crew', 'Hard hat, hi-vis vest, reflective stripes, radio'],
+                      ['captain', 'Harbor Officer', 'White peaked cap, navy coat, epaulets, badge'],
+                      ['chef', 'Street Cook', 'Tall toque, neckerchief, apron, spatula'],
+                      ['medic', 'City Paramedic', 'Teal suit, red cross badge, med bag, clipboard'],
+                      ['police', 'Patrol Police', 'Patrol cap, silver badge, epaulets, radio'],
+                      ['firefighter', 'Fire Rescue', 'Turnout coat, reflective stripes, red helmet'],
+                      ['mechanic', 'Boat & Auto Tech', 'Coveralls, backward cap with goggles, wrench'],
+                      ['courier', 'Express Delivery', 'Windbreaker, headphones, cycling cap, delivery box'],
+                      ['barista', 'Café Staff', 'Knit beanie, canvas apron, coffee cup'],
+                      ['scientist', 'Marine Research', 'White lab coat, glasses, glowing tablet'],
+                    ].map(([id, role, details]) => (
+                      <tr key={id}>
+                        <td className="px-4 py-2 font-mono text-amber-300 whitespace-nowrap">{id}</td>
+                        <td className="px-4 py-2 whitespace-nowrap">{role}</td>
+                        <td className="px-4 py-2 text-slate-400">{details}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </section>
 

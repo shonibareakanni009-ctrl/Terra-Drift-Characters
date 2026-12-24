@@ -5,7 +5,7 @@ When I want to drop my characters straight into a Three.js game (with no extra W
 ## 1. Import the Module
 
 ```js
-import { createCharacter } from 'https://<my-vercel-domain>/character-module.js';
+import { createCharacter } from 'https://terra-drift-characters-iota.vercel.app/character-module.js';
 ```
 
 I can also pass a `maxAnisotropy` value as the third argument (defaults to `4`) to match my renderer:
