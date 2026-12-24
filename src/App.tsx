@@ -1,7 +1,8 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Compass} from 'lucide-react';
+import {BookOpen, Check, Compass, Copy} from 'lucide-react';
 import {CharacterStudioView} from './components/CharacterStudioView';
 import {ControlsModal} from './components/ControlsModal';
+import {DocsView} from './components/DocsView';
 import {GameStudioView} from './components/GameStudioView';
 import {SceneComposer} from './components/SceneComposer';
 import {WorldViewport3D} from './components/WorldViewport3D';
@@ -21,11 +22,12 @@ import {
   WorldSpec,
 } from './lib/worldBlueprint';
 
-type AppRoute = '/' | '/game' | '/character';
+type AppRoute = '/' | '/game' | '/character' | '/doc';
 
 function getCurrentRoute(): AppRoute {
   if (window.location.pathname.startsWith('/game')) return '/game';
   if (window.location.pathname.startsWith('/character')) return '/character';
+  if (window.location.pathname.startsWith('/doc')) return '/doc';
   return '/';
 }
 
@@ -46,6 +48,14 @@ export default function App() {
   const [isPreparingImage, setIsPreparingImage] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
+  const [copyAllSignal, setCopyAllSignal] = useState(0);
+  const [docsCopied, setDocsCopied] = useState(false);
+
+  const handleCopyAllDone = useCallback((ok: boolean) => {
+    if (!ok) return;
+    setDocsCopied(true);
+    window.setTimeout(() => setDocsCopied(false), 1800);
+  }, []);
 
   useEffect(() => {
     const onPopState = () => setRoute(getCurrentRoute());
@@ -189,6 +199,18 @@ export default function App() {
               Character .js
             </a>
             <a
+              href="/doc"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/doc');
+              }}
+              className={`transition-colors whitespace-nowrap shrink-0 ${
+                route === '/doc' ? 'text-amber-400' : 'hover:text-white'
+              }`}
+            >
+              Docs
+            </a>
+            <a
               href="/#worlds"
               onClick={(e) => {
                 e.preventDefault();
@@ -207,30 +229,114 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="shrink-0">
-            {route === '/game' ? (
+          <div className="flex items-center gap-2 shrink-0">
+            {route === '/doc' ? (
               <button
                 type="button"
-                onClick={() => navigate('/')}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0"
+                onClick={() => setCopyAllSignal((n) => n + 1)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  docsCopied
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                }`}
               >
-                World Explorer
+                {docsCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Copied All Docs
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy All Docs
+                  </>
+                )}
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/game')}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0"
-              >
-                Create 3D Game
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate('/doc')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#11151B] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-amber-500/50 hover:text-white whitespace-nowrap shrink-0"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+                  Docs
+                </button>
+                {route === '/game' ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0"
+                  >
+                    World Explorer
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/game')}
+                    className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0"
+                  >
+                    Create 3D Game
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
+
+        {/* Compact nav strip on narrow viewports so all pages stay one click away */}
+        <nav className="flex md:hidden items-center gap-4 overflow-x-auto border-t border-white/10 px-6 py-2.5 text-xs font-medium text-slate-400">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+            className={`whitespace-nowrap shrink-0 ${route === '/' ? 'text-white' : 'hover:text-white'}`}
+          >
+            Explorer
+          </a>
+          <a
+            href="/game"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/game');
+            }}
+            className={`whitespace-nowrap shrink-0 ${route === '/game' ? 'text-amber-400' : 'hover:text-white'}`}
+          >
+            Game Studio
+          </a>
+          <a
+            href="/character"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/character');
+            }}
+            className={`whitespace-nowrap shrink-0 ${route === '/character' ? 'text-amber-400' : 'hover:text-white'}`}
+          >
+            Character .js
+          </a>
+          <a
+            href="/doc"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/doc');
+            }}
+            className={`whitespace-nowrap shrink-0 ${route === '/doc' ? 'text-amber-400' : 'hover:text-white'}`}
+          >
+            Docs
+          </a>
+        </nav>
       </header>
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-10 px-6 py-6">
-        {route === '/character' ? (
+        {route === '/doc' ? (
+          <DocsView
+            onOpenCharacterStudio={() => navigate('/character')}
+            copyAllSignal={copyAllSignal}
+            onCopyAllDone={handleCopyAllDone}
+          />
+        ) : route === '/character' ? (
           <CharacterStudioView />
         ) : route === '/game' ? (
           <GameStudioView onOpenControls={() => setControlsOpen(true)} />

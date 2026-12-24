@@ -7,6 +7,9 @@ import type {
 import {
   computeBiomechStride,
   createArticulatedHand,
+  createCapsuleGeometry,
+  setTextureSRGB,
+  supportsModernSheen,
   updateArticulatedHand,
 } from './characterKinematics';
 
@@ -29,7 +32,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(tex);
   return tex;
 }
 
@@ -134,7 +137,7 @@ function createFabricMaps(maxAnisotropy: number) {
   }
 
   const map = new THREE.CanvasTexture(albedoCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(map);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(4, 4);
@@ -183,7 +186,7 @@ function createHairMaps(maxAnisotropy: number) {
   }
 
   const map = new THREE.CanvasTexture(albedoCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(map);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(2, 1);
@@ -274,7 +277,7 @@ function createIrisTexture(irisHex: string, maxAnisotropy: number): THREE.Canvas
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(tex);
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
@@ -382,7 +385,9 @@ export function createFemaleCharacter(
   const hairMaps = createHairMaps(maxAnisotropy);
   let irisTex = createIrisTexture(irisHex, maxAnisotropy);
 
-  // Materials — soft physical sheen on skin & cloth for lifelike response
+  const modernSheen = supportsModernSheen();
+
+  // Materials — soft physical sheen on skin & cloth (r132+; omitted cleanly on r128)
   const skinMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(skinHex),
     bumpMap: skinMaps.bumpMap,
@@ -390,9 +395,13 @@ export function createFemaleCharacter(
     roughnessMap: skinMaps.roughnessMap,
     roughness: 0.54,
     metalness: 0.0,
-    sheen: 0.35,
-    sheenRoughness: 0.65,
-    sheenColor: new THREE.Color(skinHex).lerp(new THREE.Color('#ff9d80'), 0.45),
+    ...(modernSheen
+      ? {
+          sheen: 0.35,
+          sheenRoughness: 0.65,
+          sheenColor: new THREE.Color(skinHex).lerp(new THREE.Color('#ff9d80'), 0.45),
+        }
+      : {}),
   });
 
   const lipMat = new THREE.MeshPhysicalMaterial({
@@ -417,9 +426,13 @@ export function createFemaleCharacter(
     bumpScale: 0.006,
     roughness: 0.8,
     metalness: 0.06,
-    sheen: 0.5,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color(outfitHex).lerp(new THREE.Color('#ffffff'), 0.35),
+    ...(modernSheen
+      ? {
+          sheen: 0.5,
+          sheenRoughness: 0.72,
+          sheenColor: new THREE.Color(outfitHex).lerp(new THREE.Color('#ffffff'), 0.35),
+        }
+      : {}),
   });
 
   const pantsMat = new THREE.MeshPhysicalMaterial({
@@ -429,8 +442,12 @@ export function createFemaleCharacter(
     bumpScale: 0.005,
     roughness: 0.86,
     metalness: 0.04,
-    sheen: 0.35,
-    sheenRoughness: 0.8,
+    ...(modernSheen
+      ? {
+          sheen: 0.35,
+          sheenRoughness: 0.8,
+        }
+      : {}),
   });
 
   const topShirtMat = new THREE.MeshStandardMaterial({
@@ -824,7 +841,7 @@ export function createFemaleCharacter(
   }
 
   // Sculpted nose bridge + soft rounded tip
-  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.056, 4, 8), skinMat);
+  const noseBridge = new THREE.Mesh(createCapsuleGeometry(0.014, 0.056, 4, 8), skinMat);
   noseBridge.position.set(0, 0.178, 0.192);
   noseBridge.rotation.x = -0.32;
   headPivot.add(noseBridge);
@@ -1236,7 +1253,9 @@ export function createFemaleCharacter(
   }) => {
     if (colors.bodyColor) {
       jacketMat.color.set(colors.bodyColor);
-      jacketMat.sheenColor.set(colors.bodyColor).lerp(new THREE.Color('#ffffff'), 0.35);
+      if (modernSheen && jacketMat.sheenColor) {
+        jacketMat.sheenColor.set(colors.bodyColor).lerp(new THREE.Color('#ffffff'), 0.35);
+      }
     }
     if (colors.accentColor) {
       accentMat.color.set(colors.accentColor);
@@ -1254,7 +1273,9 @@ export function createFemaleCharacter(
     }
     if (colors.skinColor) {
       skinMat.color.set(colors.skinColor);
-      skinMat.sheenColor.set(colors.skinColor).lerp(new THREE.Color('#ff9d80'), 0.45);
+      if (modernSheen && skinMat.sheenColor) {
+        skinMat.sheenColor.set(colors.skinColor).lerp(new THREE.Color('#ff9d80'), 0.45);
+      }
       lipMat.color.copy(deriveLipColor(colors.skinColor));
       blushMat.color.copy(deriveBlushColor(colors.skinColor));
     }

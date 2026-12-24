@@ -1,5 +1,49 @@
 import * as THREE from 'three';
 
+/**
+ * Three.js r128+ safe capsule geometry (THREE.CapsuleGeometry was added in r139).
+ */
+export function createCapsuleGeometry(
+  radius: number,
+  length: number,
+  capSegments = 4,
+  radialSegments = 8,
+): THREE.LatheGeometry {
+  const halfLen = length * 0.5;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= capSegments; i++) {
+    const t = -Math.PI / 2 + (i / capSegments) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(Math.max(0, Math.cos(t) * radius), -halfLen + Math.sin(t) * radius));
+  }
+  for (let i = 0; i <= capSegments; i++) {
+    const t = (i / capSegments) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(Math.max(0, Math.cos(t) * radius), halfLen + Math.sin(t) * radius));
+  }
+  return new THREE.LatheGeometry(pts, radialSegments);
+}
+
+/**
+ * Sets sRGB color space on modern Three.js (r152+) or sRGBEncoding on older versions (r128).
+ */
+export function setTextureSRGB(tex: THREE.Texture): void {
+  const ns = THREE as unknown as Record<string, unknown>;
+  const srgbSpace = ns['SRGBColorSpace'];
+  if (typeof srgbSpace === 'string') {
+    (tex as unknown as Record<string, unknown>)['colorSpace'] = srgbSpace;
+  } else if (typeof ns['sRGBEncoding'] === 'number') {
+    (tex as unknown as Record<string, unknown>)['encoding'] = ns['sRGBEncoding'];
+  }
+}
+
+/**
+ * Numeric sheen + sheenColor + sheenRoughness were introduced in Three.js r132.
+ * On r128, sheen expected a Color object rather than a number.
+ */
+export function supportsModernSheen(): boolean {
+  const rev = Number((THREE as unknown as {REVISION?: string}).REVISION);
+  return Number.isFinite(rev) && rev >= 132;
+}
+
 export interface ArticulatedHand {
   wristPivot: THREE.Group;
   palm: THREE.Object3D;
@@ -108,7 +152,7 @@ export function createArticulatedHand(opts: ArticulatedHandOptions): Articulated
     handScale.add(proxPivot);
 
     const proxSeg = new THREE.Mesh(
-      new THREE.CapsuleGeometry(spec.r, spec.pLen, 4, 8),
+      createCapsuleGeometry(spec.r, spec.pLen, 4, 8),
       skinOrPalmMat,
     );
     proxSeg.position.y = -spec.pLen * 0.55;
@@ -126,7 +170,7 @@ export function createArticulatedHand(opts: ArticulatedHandOptions): Articulated
     proxPivot.add(distPivot);
 
     const distSeg = new THREE.Mesh(
-      new THREE.CapsuleGeometry(spec.r * 0.9, spec.dLen, 4, 8),
+      createCapsuleGeometry(spec.r * 0.9, spec.dLen, 4, 8),
       skinOrPalmMat,
     );
     distSeg.position.y = -spec.dLen * 0.55;
@@ -169,7 +213,7 @@ export function createArticulatedHand(opts: ArticulatedHandOptions): Articulated
   const thumbR = isMech ? 0.0115 : 0.0076;
 
   const thumbSeg1 = new THREE.Mesh(
-    new THREE.CapsuleGeometry(thumbR, thumbLen1, 4, 8),
+    createCapsuleGeometry(thumbR, thumbLen1, 4, 8),
     skinOrPalmMat,
   );
   thumbSeg1.position.y = -thumbLen1 * 0.55;
@@ -180,7 +224,7 @@ export function createArticulatedHand(opts: ArticulatedHandOptions): Articulated
   thumbPivot.add(thumbTip);
 
   const thumbSeg2 = new THREE.Mesh(
-    new THREE.CapsuleGeometry(thumbR * 0.9, thumbLen2, 4, 8),
+    createCapsuleGeometry(thumbR * 0.9, thumbLen2, 4, 8),
     skinOrPalmMat,
   );
   thumbSeg2.position.y = -thumbLen2 * 0.55;

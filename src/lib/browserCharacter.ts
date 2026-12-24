@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {
   computeBiomechStride,
   createArticulatedHand,
+  createCapsuleGeometry,
+  setTextureSRGB,
   updateArticulatedHand,
 } from './characterKinematics';
 
@@ -99,7 +101,7 @@ function createChestEmblemTexture(accentHex: string, maxAnisotropy: number): THR
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(tex);
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
@@ -117,7 +119,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  setTextureSRGB(tex);
   return tex;
 }
 
@@ -563,7 +565,7 @@ export function createBrowserCharacter(
   headPivot.add(visor);
 
   // Expressive glowing oval eyes inside visor
-  const eyeGeo = new THREE.CapsuleGeometry(0.042, 0.075, 6, 12);
+  const eyeGeo = createCapsuleGeometry(0.042, 0.075, 6, 12);
   const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
   leftEye.position.set(-0.125, 0.3, 0.362);
   headPivot.add(leftEye);
@@ -632,7 +634,7 @@ export function createBrowserCharacter(
     pauldron.castShadow = !isSoftwareGl;
     armPivot.add(pauldron);
 
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.18, 6, 12), trimDarkMat);
+    const upperArm = new THREE.Mesh(createCapsuleGeometry(0.072, 0.18, 6, 12), trimDarkMat);
     upperArm.position.y = -0.18;
     upperArm.castShadow = !isSoftwareGl;
     armPivot.add(upperArm);
@@ -680,7 +682,7 @@ export function createBrowserCharacter(
     const hipJoint = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), jointMetalMat);
     legPivot.add(hipJoint);
 
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.17, 6, 12), trimDarkMat);
+    const thigh = new THREE.Mesh(createCapsuleGeometry(0.086, 0.17, 6, 12), trimDarkMat);
     thigh.position.y = -0.185;
     thigh.castShadow = !isSoftwareGl;
     legPivot.add(thigh);
